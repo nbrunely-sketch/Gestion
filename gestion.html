@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gestion de stock</title>
+<style>
+:root{--bg:#f6f5f1;--card:#fff;--tx:#1d1d1b;--mu:#6b6a63;--ac:#0f6e56;--on:#fff;--bd:#e2e0d8;--rd:#b3261e;--rb:#fdecea;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#171716;--card:#222220;--tx:#eeede8;--mu:#a09f97;--ac:#3ecf9f;--on:#10201a;--bd:#383835;--rd:#f2877f;--rb:#3a2321;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#171716;--card:#222220;--tx:#eeede8;--mu:#a09f97;--ac:#3ecf9f;--on:#10201a;--bd:#383835;--rd:#f2877f;--rb:#3a2321;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+#app{max-width:720px;margin:0 auto;padding:12px}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+nav{display:flex;gap:6px;margin-bottom:12px;overflow-x:auto}
+button,input,select{font:inherit;padding:9px 12px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--tx);min-width:0}
+button{background:var(--ac);color:var(--on);border:0;font-weight:600;cursor:pointer}
+button.ghost,nav button{background:var(--card);color:var(--tx);border:1px solid var(--bd);font-weight:500}
+nav button.on{background:var(--ac);color:var(--on);border-color:var(--ac)}
+button.red{background:var(--rd);color:var(--on)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:12px;margin-bottom:10px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.g{flex:1;min-width:120px}
+.row input[type=number]{width:80px}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:6px}
+.kpis .card{margin:0}.kpis b{font-size:26px;display:block}
+.mu,small{color:var(--mu)}.err{color:var(--rd)}
+.tw{overflow-x:auto}table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--bd);font-size:14px}
+h3{margin:16px 0 8px}
+.log{padding:8px 10px;border-left:4px solid var(--bd);background:var(--card);margin-bottom:6px;border-radius:8px}
+.log.vente{border-color:var(--ac)}.log.retour{border-color:var(--rd);background:var(--rb)}.log.retour_dem{border-color:var(--rd)}
+.ln{position:absolute;left:0;right:0;top:0;height:3px;background:#3ecf9f;box-shadow:0 0 14px 4px #3ecf9f;animation:scan 1.1s ease-in-out infinite alternate;display:none}@keyframes scan{from{top:0}to{top:calc(100% - 3px)}}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.12/dist/face-api.js"></script></head>
+<body><div id="app"><p class="mu">Chargement…</p></div>
+<script>
+const S={users:[],products:[],ops:[],pointages:[],faces:[],got:{},meId:null,tab:null};
+let db;
+const root=document.getElementById('app');
+function h(t,a,...c){const e=document.createElement(t);for(const k in a||{}){if(k.startsWith('on'))e.addEventListener(k.slice(2),a[k]);else e.setAttribute(k,a[k])}c.flat().forEach(x=>{if(x==null||x===false)return;e.append(x.nodeType?x:document.createTextNode(x))});return e}
+const msg=t=>root.replaceChildren(h('p',{class:'err'},t));
+const put=(c,o)=>{const id=Date.now().toString(36)+Math.random().toString(36).slice(2,5);db.collection(c).doc(id).set(o).catch(()=>alert('Action refusée : vous n’avez pas le droit d’écrire.'));return id};
+const sum=f=>S.ops.filter(f).reduce((a,o)=>a+o.qty,0);
+const central=p=>sum(o=>o.pid===p&&o.type==='entree')-sum(o=>o.pid===p&&o.type==='sortie')+sum(o=>o.pid===p&&o.type==='retour');
+const held=(u,p)=>sum(o=>o.uid===u&&o.pid===p&&o.type==='sortie')-sum(o=>o.uid===u&&o.pid===p&&(o.type==='vente'||o.type==='retour'));
+const inCirc=p=>sum(o=>o.pid===p&&o.type==='sortie')-sum(o=>o.pid===p&&(o.type==='vente'||o.type==='retour'));
+const day0=()=>{const d=new Date();d.setHours(0,0,0,0);return +d};
+const fmt=t=>new Date(t).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+const roleL={admin:'Administrateur',gest:'Gestionnaire',liv:'Livreur'};
+const tbl=(hd,rows)=>h('div',{class:'tw'},h('table',{},h('tr',{},hd.map(x=>h('th',{},x))),rows.map(r=>h('tr',{},r.map(x=>h('td',{},x&&x.nodeType?x:String(x)))))));
+const kpi=(l,v)=>h('div',{class:'card'},h('small',{},l),h('b',{},v));
+const now=()=>Date.now();
+const pend=()=>S.ops.filter(o=>o.type==='retour_dem'&&!S.ops.some(x=>x.ref===o.id));
+const pq=(u,p)=>pend().filter(o=>o.uid===u&&o.pid===p).reduce((a,o)=>a+o.qty,0);
+const pts=u=>S.pointages.filter(p=>p.uid===u).sort((a,b)=>a.ts-b.ts);
+const hr=t=>t?new Date(t).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}):'—';
+const hm=ms=>Math.floor(ms/36e5)+' h '+String(Math.round(ms%36e5/6e4)).padStart(2,'0');
+function sess(u,from,to){let ms=0,open=null,first=null,last=null;
+  pts(u).filter(p=>p.ts>=from&&p.ts<to).forEach(p=>{if(p.type==='in'){if(open==null)open=p.ts;if(first==null)first=p.ts}else if(open!=null){ms+=p.ts-open;open=null;last=p.ts}});
+  const t=now();if(open!=null&&to>t)ms+=t-open;
+  return{ms,first,last,live:open!=null&&to>t,forgot:open!=null&&to<=t}}
+const CUR='$';
+const thumb=p=>p.photo?h('img',{src:p.photo,alt:p.name,style:'width:48px;height:48px;object-fit:cover;border-radius:8px'}):h('div',{style:'width:48px;height:48px;border-radius:8px;background:var(--bd)'});
+const resize=f=>new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,360/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',0.75))};im.onerror=ko;im.src=r.result};r.onerror=ko;r.readAsDataURL(f)});const money=n=>(+n||0).toLocaleString('fr-FR')+(CUR?' '+CUR:'');const rev=f=>S.ops.filter(f).reduce((a,o)=>a+o.qty*(o.pr||0),0);
+
+function localDb(){
+  const L={},rd=c=>{try{return JSON.parse(localStorage.getItem('gs_'+c)||'{}')}catch(e){return{}}},wr=(c,o)=>{localStorage.setItem('gs_'+c,JSON.stringify(o));(L[c]||[]).forEach(f=>f())};
+  window.addEventListener('storage',()=>Object.values(L).forEach(a=>a.forEach(f=>f())));
+  return{collection:c=>({
+    onSnapshot(cb){const f=()=>{cb({docs:Object.entries(rd(c)).map(([id,d])=>({id,data:()=>d}))})};(L[c]=L[c]||[]).push(f);setTimeout(f,0);return()=>{}},
+    doc:id=>({
+      set:async d=>{const o=rd(c);o[id]=d;wr(c,o)},
+      update:async d=>{const o=rd(c);o[id]={...o[id],...d};wr(c,o)},
+      delete:async()=>{const o=rd(c);delete o[id];wr(c,o)}})})};
+}
+(async()=>{
+  const t=setTimeout(()=>msg('Connexion impossible. Rechargez la page.'),10000);
+  db=localDb();
+  if(!db){clearTimeout(t);msg('Données indisponibles.');return}
+  for(const c of ['users','products','ops','pointages','faces'])db.collection(c).onSnapshot(s=>{S[c]=s.docs.map(d=>({id:d.id,...d.data()}));S.got[c]=1;clearTimeout(t);render()},()=>msg('Erreur de lecture des données.'));
+  try{S.meId=localStorage.getItem('me')}catch(e){}
+})();
+document.addEventListener('focusout',()=>setTimeout(()=>{if(S.dirty&&!/INPUT|SELECT/.test(document.activeElement.tagName)){S.dirty=0;render()}},60));
+
+function render(){
+  if(Object.keys(S.got).length<5)return;
+  if(/INPUT|SELECT/.test(document.activeElement.tagName)){S.dirty=1;return}
+  root.replaceChildren();
+  if(!S.users.length)return root.append(setup());
+  const me=S.users.find(u=>u.id===S.meId);
+  if(!me)return root.append(login());
+  S.me=me;root.append(shell());
+}
+
+function setup(){
+  const n=h('input',{placeholder:'Votre nom'}),p=h('input',{type:'password',inputmode:'numeric',placeholder:'Code PIN (4 chiffres ou +)'});
+  return h('div',{class:'card'},h('h3',{},'Première utilisation'),h('p',{class:'mu'},'Créez le compte de l’administrateur (chef de l’entreprise).'),
+    h('div',{class:'row'},n,p,h('button',{onclick:()=>{if(!n.value.trim()||p.value.length<4)return alert('Nom et PIN (4 chiffres minimum) requis.');S.meId=put('users',{name:n.value.trim(),pin:p.value,role:'admin'});try{localStorage.setItem('me',S.meId)}catch(e){}}},'Créer')));
+}
+
+function login(){
+  const s=h('select',{class:'g'},S.users.map(u=>h('option',{value:u.id},u.name+' ('+roleL[u.role]+')')));
+  const p=h('input',{type:'password',inputmode:'numeric',placeholder:'Code PIN'}),e=h('p',{class:'err'});
+  return h('div',{class:'card'},h('h3',{},'Connexion'),h('div',{class:'row'},s,p,h('button',{onclick:()=>{const u=S.users.find(x=>x.id===s.value);if(u&&u.pin===p.value){S.meId=u.id;try{localStorage.setItem('me',u.id)}catch(x){}render()}else e.textContent='Code incorrect.'}},'Entrer')),e);
+}
+
+function shell(){
+  const me=S.me;
+  const T=me.role==='admin'?{ov:['Vue d’ensemble',vOv],pr:['Présence',vPr],jr:['Journal',vJr],eq:['Équipe',vEq]}:me.role==='gest'?{st:['Stock',vSt],di:['Distribuer',vDi],pg:['Pointage',vPg],jr:['Journal',vJr]}:{mp:['Mes produits',vMp],jr:['Historique',vJr]};
+  if(!T[S.tab])S.tab=Object.keys(T)[0];
+  return h('div',{},
+    h('header',{},h('div',{},h('b',{},me.name),h('small',{},' · '+roleL[me.role])),h('button',{class:'ghost',onclick:()=>{S.meId=null;S.dv=null;try{localStorage.removeItem('me')}catch(e){}render()}},'Quitter')),
+    h('nav',{},Object.entries(T).map(([k,v])=>h('button',{class:k===S.tab?'on':'',onclick:()=>{S.tab=k;render()}},v[0]))),
+    h('main',{},T[S.tab][1]()));
+}
+
+function driversTbl(){
+  const t=day0(),L=S.users.filter(u=>u.role==='liv');
+  if(!L.length)return h('p',{class:'mu'},'Aucun livreur pour le moment.');
+  const s=(u,ty)=>sum(o=>o.uid===u&&o.type===ty&&o.ts>=t);
+  const inHand=u=>S.products.map(p=>[p.name,held(u,p.id)]).filter(x=>x[1]>0).map(x=>x[0]+' ×'+x[1]).join(', ')||'—';
+  return tbl(['Livreur','Reçu','Vendu','Montant','Remis','En main'],L.map(u=>[u.name,s(u.id,'sortie'),s(u.id,'vente'),money(rev(o=>o.uid===u.id&&o.type==='vente'&&o.ts>=t)),s(u.id,'retour'),inHand(u.id)]));
+}
+
+function vOv(){
+  const t=day0(),n=ty=>sum(o=>o.type===ty&&o.ts>=t);
+  return h('div',{},
+    h('div',{class:'kpis'},kpi('Chiffre d’affaires du jour',money(rev(o=>o.type==='vente'&&o.ts>=t))),kpi('Vendus aujourd’hui',n('vente')),kpi('Remis aujourd’hui',n('retour')),kpi('Stock central',S.products.reduce((a,p)=>a+central(p.id),0)),kpi('Chez les livreurs',S.products.reduce((a,p)=>a+inCirc(p.id),0))),
+    h('h3',{},'Produits'),
+    S.products.length?tbl(['','Produit','Prix','Central','En circulation','Vendu (total)','CA total'],S.products.map(p=>[thumb(p),p.name,money(p.price),central(p.id),inCirc(p.id),sum(o=>o.pid===p.id&&o.type==='vente'),money(rev(o=>o.pid===p.id&&o.type==='vente'))])):h('p',{class:'mu'},'Aucun produit.'),
+    h('h3',{},'Livreurs aujourd’hui'),driversTbl());
+}
+
+function vSt(){
+  const n=h('input',{class:'g',placeholder:'Nouveau produit'}),pr=h('input',{type:'number',min:0,placeholder:'Prix',style:'width:90px'}),q=h('input',{type:'number',min:0,value:0,title:'Stock initial'});
+  return h('div',{},
+    h('div',{class:'card row'},n,pr,q,h('button',{onclick:()=>{const name=n.value.trim();if(!name)return;const id=put('products',{name,price:+pr.value||0}),k=+q.value;if(k>0)put('ops',{type:'entree',pid:id,pn:name,qty:k,by:S.me.name,ts:now()})}},'Créer')),
+    h('p',{class:'mu'},'Champs : nom, prix unitaire, stock initial.'),
+    S.products.map(p=>{const i=h('input',{type:'number',min:1,value:1});
+      const f=h('input',{type:'file',accept:'image/*',style:'display:none',onchange:async()=>{const x=f.files[0];if(!x)return;try{db.collection('products').doc(p.id).update({photo:await resize(x)}).catch(()=>alert('Action refusée.'))}catch(e){alert('Image illisible.')}}});
+      return h('div',{class:'card row'},thumb(p),h('div',{class:'g'},h('b',{},p.name),h('br'),h('small',{},'En stock : '+central(p.id)+' · Prix : '+money(p.price))),i,
+        h('button',{onclick:()=>{const k=+i.value;if(k>0)put('ops',{type:'entree',pid:p.id,pn:p.name,qty:k,by:S.me.name,ts:now()})}},'+ Entrée'),h('button',{class:'ghost',onclick:()=>{const v=prompt('Nouveau prix de '+p.name+' :',p.price||0);if(v!==null&&v.trim()!==''&&!isNaN(+v))db.collection('products').doc(p.id).update({price:+v}).catch(()=>alert('Action refusée.'))}},'Prix'),h('button',{class:'ghost',onclick:()=>f.click()},'Photo'),f)}));
+}
+
+function pendCard(list){
+  if(!list.length)return null;
+  const mk=(ty,o)=>put('ops',{type:ty,ref:o.id,pid:o.pid,pn:o.pn,uid:o.uid,un:o.un,qty:o.qty,by:S.me.name,ts:now()});
+  return h('div',{class:'card'},h('b',{},'Remises à confirmer'),list.map(o=>h('div',{class:'row',style:'margin-top:8px'},h('span',{class:'g'},o.un+' remet '+o.qty+' × '+o.pn),
+    h('button',{onclick:()=>{if(o.qty>held(o.uid,o.pid))return alert('Le livreur n’a plus assez de ce produit en main.');mk('retour',o)}},'Confirmer'),
+    h('button',{class:'ghost',onclick:()=>mk('retour_non',o)},'Refuser'))));
+}
+
+function vDi(){
+  const L=S.users.filter(u=>u.role==='liv');
+  const cur=S.dv&&L.find(x=>x.id===S.dv);
+  if(cur)return vDrv(cur);
+  if(!L.length||!S.products.length)return h('p',{class:'mu'},'Il faut au moins un livreur (créé par l’administrateur) et un produit.');
+  return h('div',{},pendCard(pend()),
+    h('h3',{},'Choisir un livreur'),
+    L.map(u=>{const n=pend().filter(o=>o.uid===u.id).length;
+      return h('div',{class:'card row'},h('div',{class:'g'},h('b',{},u.name),h('br'),h('small',{},'En main : '+S.products.reduce((a,p)=>a+held(u.id,p.id),0)+(n?' · '+n+' remise(s) à confirmer':''))),
+        h('button',{onclick:()=>{S.dv=u.id;render()}},'Ouvrir'))}),
+    h('h3',{},'Situation du jour'),driversTbl());
+}
+
+function vDrv(u){
+  return h('div',{},
+    h('div',{class:'row',style:'margin-bottom:10px'},h('button',{class:'ghost',onclick:()=>{S.dv=null;render()}},'← Retour'),h('h3',{style:'margin:0'},'Livreur : '+u.name)),
+    h('p',{class:'mu'},'Tout ce que vous donnez sur cette page est enregistré pour '+u.name+'.'),
+    pendCard(pend().filter(o=>o.uid===u.id)),
+    S.products.map(p=>{const q=h('input',{type:'number',min:1,value:1});
+      return h('div',{class:'card row'},thumb(p),h('div',{class:'g'},h('b',{},p.name),h('br'),h('small',{},'Stock : '+central(p.id)+' · Chez '+u.name+' : '+held(u.id,p.id))),q,
+        h('button',{onclick:()=>{const k=+q.value;if(!(k>0))return;if(k>central(p.id))return alert('Stock insuffisant : '+central(p.id)+' disponible(s).');put('ops',{type:'sortie',pid:p.id,pn:p.name,uid:u.id,un:u.name,qty:k,by:S.me.name,ts:now()})}},'Donner'))}));
+}
+
+function vMp(){
+  const mine=S.products.filter(p=>held(S.me.id,p.id)>0);
+  if(!mine.length)return h('p',{class:'mu'},'Vous n’avez aucun produit en main.');
+  const act=(ty,p,i)=>{const k=+i.value;if(!(k>0))return;const av=held(S.me.id,p.id)-pq(S.me.id,p.id);if(k>av)return alert('Disponible : '+av+'.');put('ops',{type:ty==='retour'?'retour_dem':ty,pid:p.id,pn:p.name,uid:S.me.id,un:S.me.name,qty:k,pr:p.price||0,ts:now()})};
+  return h('div',{},mine.map(p=>{const i=h('input',{type:'number',min:1,value:1});
+    return h('div',{class:'card'},h('div',{class:'row'},thumb(p),h('b',{class:'g'},p.name),h('span',{},'En main : '+held(S.me.id,p.id)+(pq(S.me.id,p.id)?' (dont '+pq(S.me.id,p.id)+' en attente de remise)':'')+' · '+money(p.price)+' / unité')),
+      h('div',{class:'row',style:'margin-top:8px'},i,h('button',{onclick:()=>act('vente',p,i)},'Vendu / livré'),h('button',{class:'ghost',onclick:()=>act('retour',p,i)},'Remettre au gestionnaire')))}),
+    h('p',{},'Vendu aujourd’hui : '+money(rev(o=>o.uid===S.me.id&&o.type==='vente'&&o.ts>=day0()))),h('p',{class:'mu'},'Ce que vous ne vendez pas reste en main pour demain, sauf si vous le remettez au gestionnaire, qui doit confirmer la remise.'));
+}
+
+const hf=u=>S.faces.some(f=>f.uid===u.id);
+let FM=null;
+function loadFace(){
+  if(FM)return FM;
+  if(!window.faceapi)return Promise.reject(new Error('lib'));
+  const u='https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.12/model';
+  return FM=Promise.all([faceapi.nets.tinyFaceDetector.loadFromUri(u),faceapi.nets.faceLandmark68Net.loadFromUri(u),faceapi.nets.faceRecognitionNet.loadFromUri(u)]);
+}
+function matchFace(desc,skip,th,mg){
+  const per={};
+  for(const f of S.faces){if(f.uid===skip)continue;let ds;try{ds=JSON.parse(f.d)}catch(e){continue}
+    for(const x of ds){const k=Math.hypot(...x.map((v,i)=>v-desc[i]));if(per[f.uid]==null||k<per[f.uid])per[f.uid]=k}}
+  const e=Object.entries(per).sort((a,b)=>a[1]-b[1]);
+  if(!e.length)return null;
+  const uid=e[0][0],d=e[0][1];
+  if(d>=th)return{fail:1,d};
+  if(mg&&e[1]&&e[1][1]-d<mg)return{fail:2,d};
+  return{uid,d};
+}
+async function grab(v,n,gap){
+  const ds=[];
+  for(let i=0;i<n;i++){
+    const r=await faceapi.detectSingleFace(v,new faceapi.TinyFaceDetectorOptions({inputSize:416,scoreThreshold:0.4})).withFaceLandmarks().withFaceDescriptor();
+    if(r&&r.detection.box.width>v.videoWidth*0.22)ds.push(Array.from(r.descriptor));
+    await new Promise(z=>setTimeout(z,gap));
+  }
+  if(ds.length<2)return null;
+  return ds[0].map((_,i)=>ds.reduce((a,d)=>a+d[i],0)/ds.length);
+}
+async function camModal(title,run,btn){
+  const wrap=h('div',{style:'position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:99;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:12px'});
+  const v=h('video',{playsinline:'',autoplay:'',style:'width:100%;display:block;transform:scaleX(-1);background:#000'});
+  const cv=h('canvas',{style:'position:absolute;inset:0;width:100%;height:100%;transform:scaleX(-1);pointer-events:none'});
+  const ln=h('div',{class:'ln'});
+  const bg=h('div',{style:'position:absolute;left:8px;top:8px;background:rgba(0,0,0,.6);color:#fff;font-size:13px;padding:4px 10px;border-radius:99px'},'Démarrage…');
+  const box=h('div',{style:'position:relative;width:100%;max-width:420px;border-radius:14px;overflow:hidden;transition:box-shadow .3s'},v,cv,ln,bg);
+  const st=h('p',{style:'color:#fff;text-align:center;margin:0;max-width:420px'},'Chargement de la reconnaissance faciale…');
+  const go=h('button',{},btn),x=h('button',{class:'ghost'},'Fermer');
+  let stream,live=true,busy=false;
+  const close=()=>{live=false;if(stream)stream.getTracks().forEach(t=>t.stop());wrap.remove()};
+  x.onclick=close;go.disabled=true;
+  wrap.append(h('b',{style:'color:#fff'},title),box,st,h('div',{class:'row'},go,x));
+  document.body.append(wrap);
+  const loop=async()=>{
+    if(!live)return;
+    if(!busy&&v.videoWidth){
+      try{
+        const r=await faceapi.detectSingleFace(v,new faceapi.TinyFaceDetectorOptions({inputSize:224,scoreThreshold:0.5}));
+        if(!live)return;
+        cv.width=v.videoWidth;cv.height=v.videoHeight;
+        const c=cv.getContext('2d');c.clearRect(0,0,cv.width,cv.height);
+        if(r){const b=r.box;c.strokeStyle='#3ecf9f';c.lineWidth=Math.max(3,cv.width/120);c.strokeRect(b.x,b.y,b.width,b.height)}
+        bg.textContent=r?'● Visage détecté':'Recherche du visage…';
+      }catch(e){}
+    }
+    setTimeout(loop,250);
+  };
+  try{
+    await loadFace();
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'}});
+    v.muted=true;v.srcObject=stream;await v.play();
+    st.textContent='Placez le visage face à la caméra, avec une bonne lumière.';go.disabled=false;loop();
+  }catch(e){FM=null;st.textContent='Impossible de démarrer. Vérifiez la connexion internet et l’autorisation de la caméra (le site doit être en https).';return}
+  go.onclick=async()=>{
+    go.disabled=true;busy=true;ln.style.display='block';bg.textContent='Analyse du visage en cours…';st.textContent='Analyse en cours, regardez la caméra sans bouger…';const wait=new Promise(z=>setTimeout(z,1100));let out='',good=false;
+    try{
+      const r=await grab(v,5,100);
+      if(!r)out='Visage non détecté clairement. Rapprochez-vous, regardez la caméra, avec une bonne lumière.';
+      else{const m=await run(r,close);good=!m||/^(✓|Capture)/.test(m);if(m)out=m}
+    }catch(e){out='Erreur d’analyse. Réessayez.'}
+    await wait;ln.style.display='none';busy=false;if(out)st.textContent=out;
+    box.style.boxShadow='0 0 0 5px '+(good?'#3ecf9f':'#e5534b');setTimeout(()=>{box.style.boxShadow='none'},1300);
+    go.disabled=false;
+  };
+}
+function enroll(u){
+  const got=[];
+  camModal('Enregistrer le visage de '+u.name,async(d,close)=>{
+    const m=matchFace(d,u.id,0.45,0);
+    if(m&&m.uid){const o=S.users.find(z=>z.id===m.uid);got.length=0;return 'Ce visage ressemble déjà à celui de '+(o?o.name:'un autre employé')+'. Annulé.'}
+    got.push(d.map(x=>+x.toFixed(4)));
+    if(got.length<3)return 'Capture '+got.length+'/3 faite. Tournez légèrement la tête, puis scannez à nouveau.';
+    await db.collection('faces').doc(u.id).set({uid:u.id,un:u.name,d:JSON.stringify(got)});
+    close();
+  },'Scanner');
+}
+function scanPointage(){
+  camModal('Pointage par visage',async d=>{
+    const m=matchFace(d,null,0.55,0.04);
+    if(!m)return 'Aucun visage enregistré.';
+    if(m.fail===1)return 'Visage non reconnu (écart '+m.d.toFixed(2)+'). Réessayez, ou pointez à la main.';
+    if(m.fail===2)return 'Résultat incertain. Réessayez en vous plaçant bien face à la caméra.';
+    const u=S.users.find(x=>x.id===m.uid);
+    if(!u)return 'Employé introuvable.';
+    const all=pts(u.id),last=all[all.length-1],t=now();
+    if(last&&t-last.ts<60000)return u.name+' vient déjà de pointer.';
+    if(last&&last.type==='in'&&last.ts<day0())return u.name+' a un départ oublié : régularisez-le d’abord.';
+    const here=!!(last&&last.type==='in'&&last.ts>=day0());
+    put('pointages',{uid:u.id,un:u.name,type:here?'out':'in',ts:t,by:S.me.name,m:'visage'});
+    return '✓ '+u.name+' : '+(here?'départ':'arrivée')+' à '+hr(t)+'.';
+  },'Scanner');
+}
+
+function vPg(){
+  const E=S.users.filter(u=>u.role!=='admin'),t0=day0(),t1=t0+864e5;
+  if(!E.length)return h('p',{class:'mu'},'Aucun employé pour le moment.');
+  const add=(u,type,ts)=>put('pointages',{uid:u.id,un:u.name,type,ts:ts||now(),by:S.me.name});
+  const dl=t=>new Date(t).toLocaleDateString('fr-FR');
+  return h('div',{},
+    h('button',{style:'width:100%;margin-bottom:10px',onclick:scanPointage},'📷 Pointer par visage'),h('p',{class:'mu'},'Ou touchez le bouton d’un employé pour enregistrer son arrivée ou son départ.'),
+    E.map(u=>{
+      const all=pts(u.id),last=all[all.length-1],r=sess(u.id,t0,t1);
+      const here=!!(last&&last.type==='in'&&last.ts>=t0),forgot=!!(last&&last.type==='in'&&last.ts<t0);
+      const st=here?'Présent depuis '+hr(last.ts):forgot?'Départ oublié le '+dl(last.ts):r.first!=null?'Parti à '+hr(r.last)+' · '+hm(r.ms):'Pas encore pointé';
+      return h('div',{class:'card'},
+        h('div',{class:'row'},h('div',{class:'g'},h('b',{},u.name),h('small',{},' · '+roleL[u.role]),h('br'),h('small',{class:forgot?'err':''},st),h('br'),h('small',{},hf(u)?'Visage enregistré ✓':'Visage non enregistré')),
+          forgot&&h('button',{onclick:()=>{const v=prompt('Heure de départ le '+dl(last.ts)+' (HH:MM) :','18:00');const m=v&&/^(\d{1,2}):(\d{2})$/.exec(v.trim());if(!m)return;const d=new Date(last.ts);d.setHours(+m[1],+m[2],0,0);if(+d<=last.ts)return alert('Heure invalide.');add(u,'out',+d)}},'Régulariser'),
+          !forgot&&h('button',{class:here?'red':'',onclick:e=>{e.target.disabled=true;add(u,here?'out':'in')}},here?'Départ':'Arrivée')),
+        h('div',{class:'row',style:'margin-top:6px'},h('button',{class:'ghost',style:'padding:5px 10px;font-size:13px',onclick:()=>enroll(u)},hf(u)?'Refaire le visage':'Enregistrer le visage'),hf(u)&&h('button',{class:'ghost',style:'padding:5px 10px;font-size:13px',onclick:()=>{if(confirm('Effacer le visage enregistré de '+u.name+' ?'))db.collection('faces').doc(u.id).delete()}},'Effacer'),last&&last.ts>=t0&&h('button',{class:'ghost',style:'padding:5px 10px;font-size:13px',onclick:()=>{if(confirm('Annuler le dernier pointage de '+u.name+' ?'))db.collection('pointages').doc(last.id).delete()}},'Annuler le dernier pointage')))}),
+    h('h3',{},'Ce mois-ci'),monthTbl(E));
+}
+
+function monthTbl(E){
+  const d=new Date(),y=d.getFullYear(),m=d.getMonth();
+  return tbl(['Employé','Jours présents','Heures'],E.map(u=>{let days=0,ms=0;for(let k=1;k<=d.getDate();k++){const r=sess(u.id,+new Date(y,m,k),+new Date(y,m,k+1));if(r.first!=null)days++;ms+=r.ms}return[u.name,days,hm(ms)]}));
+}
+
+function vPr(){
+  const E=S.users.filter(u=>u.role!=='admin'),t0=day0(),t1=t0+864e5;
+  if(!E.length)return h('p',{class:'mu'},'Aucun employé pour le moment.');
+  return h('div',{},h('h3',{style:'margin-top:0'},'Aujourd’hui'),
+    tbl(['Employé','Statut','Arrivée','Départ','Durée'],E.map(u=>{const r=sess(u.id,t0,t1);return[u.name,r.live?'Présent':r.first!=null?'Parti':'Absent',hr(r.first),hr(r.last),r.first!=null?hm(r.ms):'—']})),
+    h('h3',{},'Ce mois-ci'),monthTbl(E));
+}
+
+function vJr(){
+  let o=[...S.ops].sort((a,b)=>b.ts-a.ts);
+  if(S.me.role==='liv')o=o.filter(x=>x.uid===S.me.id);
+  const L=x=>({entree:'Entrée en stock : ',sortie:'Distribué à '+x.un+' : ',vente:x.un+' a vendu/livré ',retour:x.un+' a remis au stock ',retour_dem:x.un+' demande à remettre ',retour_non:'Remise refusée pour '+x.un+' : '}[x.type]);
+  return h('div',{},o.slice(0,80).map(x=>h('div',{class:'log '+x.type},h('small',{},fmt(x.ts)),h('div',{},L(x)+x.qty+' × '+x.pn+(x.type==='vente'&&x.pr?' = '+money(x.qty*x.pr):'')+(x.type==='retour'&&x.by?' · confirmé par '+x.by:'')))),!o.length&&h('p',{class:'mu'},'Rien pour le moment.'));
+}
+
+function vEq(){
+  const n=h('input',{class:'g',placeholder:'Nom'}),p=h('input',{type:'password',inputmode:'numeric',placeholder:'PIN',style:'width:90px'}),r=h('select',{},h('option',{value:'liv'},'Livreur'),h('option',{value:'gest'},'Gestionnaire'));
+  return h('div',{},
+    h('div',{class:'card row'},n,p,r,h('button',{onclick:()=>{if(!n.value.trim()||p.value.length<4)return alert('Nom et PIN (4 chiffres minimum) requis.');put('users',{name:n.value.trim(),pin:p.value,role:r.value})}},'Ajouter')),
+    S.users.map(u=>h('div',{class:'card row'},h('div',{class:'g'},h('b',{},u.name),h('small',{},' · '+roleL[u.role])),
+      u.id!==S.me.id&&h('button',{class:'red',onclick:()=>{if(confirm('Supprimer '+u.name+' ?'))db.collection('users').doc(u.id).delete()}},'Supprimer'))));
+}
+</script></body></html>
