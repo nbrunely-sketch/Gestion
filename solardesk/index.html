@@ -1,0 +1,1228 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Démo SolarDesk</title>
+<style>
+:root{/* Plan : interface de type iOS. Police système, grand titre aligné à gauche, listes groupées sur fond gris, une seule teinte d'action (bleu). L'orange ne sert qu'au flux d'énergie. Onglets en bas sur téléphone, barre latérale dès 960 px. */
+color-scheme:light;--bg:#F2F2F7;--surface:#FFFFFF;--thumb:#FFFFFF;--fill:rgba(118,118,128,.12);--fill2:rgba(118,118,128,.24);--ink:#000000;--muted:rgba(60,60,67,.74);--faint:rgba(60,60,67,.34);--line:rgba(60,60,67,.18);--bar:#F9F9FB;
+--tint:#007AFF;--tint-text:#0062CC;--sun:#FF9500;
+--good:#1E7B34;--good-bg:rgba(52,199,89,.17);--warn:#A84600;--warn-bg:rgba(255,149,0,.18);--crit:#C7000F;--crit-bg:rgba(255,59,48,.13);--info:#0062CC;--info-bg:rgba(0,122,255,.12);--indigo:#3F3DB8;--indigo-bg:rgba(88,86,214,.14);
+--font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue","Segoe UI",Roboto,Arial,sans-serif;--round:ui-rounded,"SF Pro Rounded",-apple-system,BlinkMacSystemFont,"Helvetica Neue","Segoe UI",Roboto,Arial,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#000000;--surface:#1C1C1E;--thumb:#636366;--fill:rgba(118,118,128,.24);--fill2:rgba(118,118,128,.42);--ink:#FFFFFF;--muted:rgba(235,235,245,.7);--faint:rgba(235,235,245,.3);--line:rgba(84,84,88,.65);--bar:#121214;--tint:#0A84FF;--tint-text:#4DA3FF;--sun:#FF9F0A;--good:#30D158;--good-bg:rgba(48,209,88,.2);--warn:#FFB340;--warn-bg:rgba(255,159,10,.22);--crit:#FF6961;--crit-bg:rgba(255,69,58,.22);--info:#4DA3FF;--info-bg:rgba(10,132,255,.24);--indigo:#9E9CFF;--indigo-bg:rgba(94,92,230,.3)}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#000000;--surface:#1C1C1E;--thumb:#636366;--fill:rgba(118,118,128,.24);--fill2:rgba(118,118,128,.42);--ink:#FFFFFF;--muted:rgba(235,235,245,.7);--faint:rgba(235,235,245,.3);--line:rgba(84,84,88,.65);--bar:#121214;--tint:#0A84FF;--tint-text:#4DA3FF;--sun:#FF9F0A;--good:#30D158;--good-bg:rgba(48,209,88,.2);--warn:#FFB340;--warn-bg:rgba(255,159,10,.22);--crit:#FF6961;--crit-bg:rgba(255,69,58,.22);--info:#4DA3FF;--info-bg:rgba(10,132,255,.24);--indigo:#9E9CFF;--indigo-bg:rgba(94,92,230,.3)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:400 16px/1.4 var(--font);-webkit-text-size-adjust:100%;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent;transition:opacity .12s,transform .16s cubic-bezier(.2,.8,.2,1),background-color .12s}
+button:not([disabled]):active,a.btn:active{opacity:.6}
+:focus-visible{outline:2px solid var(--tint);outline-offset:2px}
+[hidden]{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+/* --- structure --- */
+.app{height:100%;display:flex;flex-direction:column}
+.top{background:var(--bar);display:flex;align-items:center;gap:8px;padding:7px 16px;border-bottom:1px solid var(--line);flex:none;min-height:52px}
+.logo{font:600 17px/1.15 var(--font);letter-spacing:-.02em;flex:none}
+.logo small{display:block;font:400 12px/1.25 var(--font);letter-spacing:0;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:34vw}
+.demo-tag{font:500 11.5px/1 var(--font);background:var(--fill);color:var(--muted);padding:5px 8px;border-radius:99px;white-space:nowrap}
+.demo-tag .wide{display:none}
+.profile{margin-left:auto;min-width:0;flex:0 1 200px}
+.profile select{width:100%;min-height:36px;border:0;border-radius:99px;background:var(--fill);color:var(--tint-text);padding:6px 12px;font-weight:500;font-size:15px}
+.body{flex:1;min-height:0;display:flex}
+.side{display:none}
+main{flex:1;min-width:0;overflow-y:auto;padding:14px 16px 28px}
+.wrap{max-width:1040px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+.tabs{display:flex;background:var(--bar);border-top:1px solid var(--line);flex:none}
+.tabs button{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 2px 7px;background:none;border:0;color:var(--muted);font:500 10.5px/1.1 var(--font);position:relative}
+.tabs button.on{color:var(--tint)}
+.tabs .ic{width:25px;height:25px}
+.tabs .bdg{position:absolute;top:3px;left:calc(50% + 5px)}
+.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.bdg{background:#FF3B30;color:#fff;font:600 11px/17px var(--font);min-width:17px;height:17px;padding:0 5px;border-radius:9px;text-align:center}
+@media (min-width:960px){
+ .demo-tag .wide{display:inline}
+ .profile{flex-basis:250px}
+ .side{display:flex;flex-direction:column;gap:2px;width:250px;flex:none;background:var(--bar);border-right:1px solid var(--line);padding:14px 10px;overflow-y:auto}
+ .side button{display:flex;align-items:center;gap:10px;padding:9px 10px;background:none;border:0;border-radius:9px;text-align:left;font-size:15px}
+ .side button .ic{color:var(--tint)}
+ .side button span:first-of-type{flex:1}
+ .side button:hover{background:var(--fill)}
+ .side button.on{background:var(--fill2);font-weight:600}
+ .tabs{display:none}
+ main{padding:26px 32px 44px}
+}
+
+/* --- titres et textes --- */
+.vh{display:flex;flex-direction:column;gap:4px}
+.vh-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+h1{font:700 32px/1.12 var(--font);letter-spacing:-.025em;margin:0;flex:1;min-width:0;text-wrap:balance;overflow-wrap:anywhere}
+.vh-act{display:flex;gap:8px;flex-wrap:wrap}
+.vh-act .btn{min-height:36px;padding:6px 14px;border-radius:99px;font-size:15px}
+.subt{margin:0;color:var(--muted);font-size:15px}
+.back{align-self:flex-start;display:inline-flex;align-items:center;gap:1px;background:none;border:0;padding:4px 6px 4px 0;margin-left:-4px;color:var(--tint-text);font-size:17px}
+.sh{display:flex;align-items:baseline;gap:8px;margin:10px 4px -8px;font:600 20px/1.2 var(--font);letter-spacing:-.02em}
+.sh .cnt{color:var(--muted);font-weight:400;font-size:17px}
+.sh .link{margin-left:auto;font-size:15px;letter-spacing:0}
+.lead{margin:0;color:var(--muted);max-width:65ch}
+.sub{color:var(--muted);font-size:14px}
+.link{background:none;border:0;padding:0;color:var(--tint-text);text-decoration:none}
+
+/* --- composants --- */
+.card{background:var(--surface);border-radius:14px;padding:14px 16px}
+.stack{display:flex;flex-direction:column;gap:14px}
+.cols{display:grid;gap:16px}
+@media (min-width:860px){.cols{grid-template-columns:1.25fr 1fr;align-items:start;gap:24px}.cols.even{grid-template-columns:1fr 1fr}}
+.cols>*{min-width:0;display:flex;flex-direction:column;gap:16px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:9px 16px;background:var(--fill);border:0;border-radius:12px;font-weight:500;font-size:16px;text-decoration:none;color:var(--tint-text);line-height:1.2}
+.btn.primary,.btn.brand{background:var(--tint);color:#fff;font-weight:600}
+.btn.primary{min-height:50px;font-size:17px}
+.btn.danger{background:#FF3B30;color:#fff;font-weight:600}
+.btn.quiet{background:none}
+.btn.sm{min-height:34px;padding:6px 13px;font-size:15px;border-radius:99px}
+.btn[disabled]{opacity:.4;cursor:not-allowed}
+.btn:not([disabled]):active,.kpi:active,.cta:active{transform:scale(.975)}
+.btn .ic{width:18px;height:18px}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.btns.fill>*{flex:1 1 180px}
+.wizbar .btns.fill>*{flex:1 1 0}
+.row>.btn.wide{flex:1 1 100%}
+.pill{display:inline-flex;align-items:center;font:500 12.5px/1 var(--font);padding:5px 9px;border-radius:99px;white-space:nowrap}
+.pill.good{background:var(--good-bg);color:var(--good)}.pill.warn{background:var(--warn-bg);color:var(--warn)}.pill.crit{background:var(--crit-bg);color:var(--crit)}.pill.info{background:var(--info-bg);color:var(--info)}
+.pill.mute{background:var(--fill);color:var(--muted)}.pill.sun{background:var(--indigo-bg);color:var(--indigo)}
+.chips{display:flex;gap:7px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;padding:7px 13px;background:var(--surface);border:0;border-radius:99px;font-weight:500;font-size:15px}
+.chip b{font-weight:400;color:var(--muted);margin-left:5px}
+.chip.on{background:var(--tint);color:#fff}
+.chip.on b{color:rgba(255,255,255,.82)}
+.list,.lines{background:var(--surface);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.row{display:flex;align-items:center;gap:12px;width:100%;padding:12px 16px;border:0;background-color:transparent;text-align:left;min-width:0}
+button.row:hover{background-color:var(--fill)}
+button.row::after{content:"";width:8px;height:8px;border-top:2px solid var(--faint);border-right:2px solid var(--faint);transform:rotate(45deg);flex:none;margin-left:-2px}
+.list>*+*,.lines>*+*{background-image:linear-gradient(var(--line),var(--line));background-size:calc(100% - 16px) 1px;background-position:100% 0;background-repeat:no-repeat}
+.row-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.row-main b{font-weight:600;overflow-wrap:anywhere}
+.row-end{display:flex;flex-direction:column;align-items:flex-end;gap:5px;flex:none;text-align:right}
+.row-end .amt{font:600 17px/1.1 var(--round)}
+.row[class*="sv-"]::before{content:"";width:9px;height:9px;border-radius:50%;flex:none;align-self:flex-start;margin-top:7px}
+.row.sv-info::before{background:var(--tint)}.row.sv-warn::before{background:var(--sun)}.row.sv-crit::before{background:#FF3B30}.row.sv-good::before{background:#34C759}
+.cam{position:fixed;inset:0;background:rgba(0,0,0,.9);z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px}
+.cam-t{color:#fff;font-size:17px;text-align:center}
+.cam-box{position:relative;width:100%;max-width:420px;border-radius:16px;overflow:hidden;transition:box-shadow .3s}
+.cam-box video{width:100%;display:block;transform:scaleX(-1);background:#000}
+.cam-box canvas{position:absolute;inset:0;width:100%;height:100%;transform:scaleX(-1);pointer-events:none}
+.cam-ln{position:absolute;left:0;right:0;top:0;height:3px;background:#34C759;box-shadow:0 0 14px 4px #34C759;animation:scan 1.1s ease-in-out infinite alternate;display:none}
+@keyframes scan{from{top:0}to{top:calc(100% - 3px)}}
+.cam-bg{position:absolute;left:8px;top:8px;background:rgba(0,0,0,.6);color:#fff;font-size:13px;padding:4px 10px;border-radius:99px}
+.cam-st{color:#fff;text-align:center;margin:0;max-width:420px}
+.cam .btns{justify-content:center}.cam .btn:not(.primary){background:rgba(255,255,255,.16);color:#fff}
+.ava{width:44px;height:44px;border-radius:50%;object-fit:cover;background:var(--fill);flex:none;display:block}
+label.btn{cursor:pointer}
+.cta-t{color:var(--tint-text);font-size:15px;flex:none}
+.empty{padding:16px;color:var(--muted)}
+.kv{display:grid;grid-template-columns:minmax(96px,auto) 1fr;gap:8px 14px;margin:0}
+.kv dt{color:var(--muted)}.kv dd{margin:0;overflow-wrap:anywhere}
+.note{padding:12px 14px;border-radius:12px;background:var(--info-bg);display:flex;flex-direction:column;gap:10px}
+.note.warn{background:var(--warn-bg)}.note.crit{background:var(--crit-bg)}.note.good{background:var(--good-bg)}
+.note p{margin:0}
+.guide{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:7px}
+
+/* --- tableau de bord --- */
+.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+@media (min-width:700px){.kpis{grid-template-columns:repeat(3,1fr)}}
+@media (min-width:1180px){.kpis{grid-template-columns:repeat(6,1fr)}}
+@media (min-width:700px){.kpis.four{grid-template-columns:repeat(4,1fr)}}
+.kpi{background:var(--surface);border-radius:16px;padding:13px 14px;display:flex;flex-direction:column;gap:3px;border:0;text-align:left;min-width:0}
+.kpi span{font-size:13.5px;line-height:1.25;color:var(--muted)}
+.kpi b{font:700 27px/1.15 var(--round);letter-spacing:-.02em}
+.kpi small{color:var(--muted);font-size:12.5px}
+.kpi.alert b{color:var(--crit)}
+.funnel{display:flex;flex-direction:column;gap:11px}
+.fn{display:grid;grid-template-columns:118px 1fr 22px;align-items:center;gap:10px;font-size:15px}
+.fn i{display:block;height:8px;background:var(--fill);border-radius:99px;overflow:hidden}
+.fn i u{display:block;height:100%;background:var(--tint);border-radius:99px;min-width:8px}
+.fn.sun i u{background:#5856D6}.fn.good i u{background:#34C759}.fn.mute i u{background:var(--faint)}
+.fn b{font:600 16px/1 var(--round);text-align:right}
+.fn.wide{grid-template-columns:112px 1fr 70px}
+.bar{display:block;height:8px;border-radius:99px;background:var(--fill);overflow:hidden}
+.bar u{display:block;height:100%;background:#34C759;border-radius:99px}
+.row-main .bar{margin-top:6px;max-width:280px}
+.tbl-wrap{overflow-x:auto;border-radius:14px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{font-weight:400;font-size:13px;color:var(--muted);text-align:left;padding:11px 14px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:11px 14px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+td.n,th.n{text-align:right;white-space:nowrap}
+td:first-child{white-space:nowrap}
+.journal{margin:0;padding:0;list-style:none;display:flex;flex-direction:column}
+.journal li{display:grid;grid-template-columns:76px 1fr;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}
+.journal li:first-child{padding-top:0}
+.journal li:last-child{border:0;padding-bottom:0}
+.journal time{color:var(--muted);font-size:13px;padding-top:2px}
+
+/* --- formulaires --- */
+.fld{display:flex;flex-direction:column;gap:6px;min-width:0}
+.fld>span{font-size:14px;color:var(--muted)}
+.fld small{color:var(--muted);font-size:13px}
+input[type=text],input[type=tel],input[type=number],input[type=date],input[type=search],select,textarea{width:100%;min-height:44px;padding:9px 12px;background:var(--fill);border:0;border-radius:10px;font-size:16px}
+input[type=search]{background:var(--surface)}
+textarea{min-height:84px;resize:vertical}
+.grid2{display:grid;gap:14px}
+@media (min-width:560px){.grid2{grid-template-columns:1fr 1fr}}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:2px;background:var(--fill);border-radius:10px;padding:2px}
+.seg button{padding:7px 4px;background:none;border:0;border-radius:8px;display:flex;flex-direction:column;align-items:center;gap:1px;font-weight:500;font-size:14.5px;line-height:1.2;min-width:0}
+.seg button small{color:var(--muted);font-size:11.5px;font-weight:400}
+.seg button.on{background:var(--thumb);box-shadow:0 1px 4px rgba(0,0,0,.16);font-weight:600}
+.err{color:var(--crit);font-weight:500;margin:0}
+
+/* --- état des lieux --- */
+.cta{display:flex;align-items:center;gap:14px;width:100%;padding:14px 16px;background:var(--tint);color:#fff;border:0;border-radius:16px;text-align:left}
+.cta .ic{width:24px;height:24px;padding:9px;box-sizing:content-box;background:rgba(255,255,255,.2);border-radius:11px}
+.cta b{display:block;font:600 17px/1.25 var(--font)}
+.cta small{font-size:14px;opacity:.88}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:0;padding:0;list-style:none}
+.steps li{font-size:12.5px;line-height:1.2;color:var(--muted)}
+.steps li::before{content:"";display:block;height:4px;border-radius:99px;background:var(--fill2);margin-bottom:6px}
+.steps li.done::before,.steps li.on::before{background:var(--tint)}
+.steps li.on{color:var(--ink);font-weight:600}
+.app-row{display:grid;grid-template-columns:1fr auto 74px;align-items:center;gap:10px;padding:8px 16px}
+.app-name{min-width:0;display:flex;flex-direction:column}
+.app-name b{font-weight:400}
+.app-row.on .app-name b{font-weight:600}
+.stepper{display:inline-flex;align-items:center;gap:2px}
+.stepper button{width:36px;height:36px;border-radius:50%;background:var(--fill);border:0;font-size:21px;line-height:1;color:var(--tint-text);display:grid;place-items:center;padding:0 0 2px}
+.stepper button[disabled]{opacity:.35}
+.stepper output{min-width:32px;text-align:center;font:600 18px/1 var(--round)}
+.app-row:not(.on) .stepper output{color:var(--faint)}
+.hours{display:flex;align-items:center;gap:5px;font-size:13px;color:var(--muted)}
+.hours input{min-height:36px;padding:5px 4px;text-align:center;border-radius:9px}
+.hours.off{visibility:hidden}
+.wizbar{position:sticky;bottom:-28px;margin:4px -16px -28px;padding:10px 16px 14px;background:var(--bar);border-top:1px solid var(--line);display:flex;flex-direction:column;gap:9px;z-index:2}
+@media (min-width:960px){.wizbar{bottom:-44px;margin:4px 0 -44px;border:0;border-radius:16px 16px 0 0;background:var(--surface);box-shadow:0 -1px 0 var(--line)}}
+.wizsum{display:flex;gap:20px;font-size:14px;color:var(--muted)}
+.wizsum b{font:600 17px/1 var(--round);color:var(--ink);margin-left:6px}
+.schema{width:100%;max-width:520px;height:auto;display:block;margin:0 auto}
+.schema .box{fill:var(--fill)}
+.schema .cap{font:500 10.5px var(--font);fill:var(--muted)}
+.schema .val{font:700 20px var(--round);fill:var(--ink)}
+.schema .det{font:400 10px var(--font);fill:var(--muted)}
+.schema .wire{stroke:var(--sun);stroke-width:3.2;stroke-linecap:round;stroke-dasharray:.1 7;fill:none;animation:flow 1.4s linear infinite}
+@keyframes flow{to{stroke-dashoffset:-7.1}}
+.ln{display:grid;grid-template-columns:1fr auto;gap:4px 10px;padding:11px 16px;align-items:center}
+.ln .lbl{min-width:0;display:flex;flex-direction:column;gap:4px}
+.ln .lbl b{font-weight:400}
+.ln .amt{font:600 16px/1 var(--round);text-align:right}
+.ln .mini{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ln .stepper button{width:30px;height:30px;font-size:18px}
+.ln .stepper output{min-width:34px;font-size:16px}
+.tot{display:grid;grid-template-columns:1fr auto;gap:6px 14px;margin:0}
+.tot dt{color:var(--muted)}
+.tot dd{margin:0;text-align:right}
+.tot .big{padding-top:10px;border-top:1px solid var(--line);color:var(--ink)}
+.tot dt.big{font-weight:600;display:flex;align-items:flex-end}
+.tot dd.big{font:700 26px/1 var(--round);letter-spacing:-.02em}
+.wa-prev{margin:0;padding:14px 16px;background:var(--surface);border-radius:14px;white-space:pre-wrap;overflow-wrap:anywhere;font:400 15px/1.45 var(--font)}
+
+/* --- assistant --- */
+.chat{padding:0;display:flex;flex-direction:column;overflow:hidden}
+.chat-head{padding:10px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}
+.chat-head b{display:block;font-weight:600}
+.chat-log{height:min(52vh,420px);overflow-y:auto;padding:14px 12px;display:flex;flex-direction:column;gap:6px}
+.msg{max-width:82%;padding:8px 13px;border-radius:18px;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.bot{align-self:flex-start;background:var(--fill)}
+.msg.user{align-self:flex-end;background:var(--tint);color:#fff}
+.msg.sys{align-self:center;max-width:100%;background:var(--good-bg);color:var(--good);font-weight:500;font-size:14px;display:flex;align-items:center;gap:10px;border-radius:99px;margin:4px 0}
+.msg.sys .link{color:inherit;text-decoration:underline;text-underline-offset:3px}
+.msg.typing{color:var(--muted)}
+.chat-quick{display:flex;gap:7px;overflow-x:auto;padding:0 12px 10px;scrollbar-width:none}
+.chat-quick::-webkit-scrollbar{display:none}
+.chat-quick .chip{background:var(--fill);color:var(--tint-text)}
+.chat-in{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line)}
+.chat-in input{flex:1;min-width:0;border-radius:99px;padding-left:16px}
+.chat-in .btn{border-radius:99px}
+
+/* --- fenêtres --- */
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:20;animation:fade .2s ease-out}
+.dialog,.sheet{position:fixed;z-index:21;background:var(--bg);left:0;right:0;bottom:0;max-height:90%;overflow-y:auto;border-radius:16px 16px 0 0;padding:8px 16px 18px;display:flex;flex-direction:column;gap:14px;animation:rise .32s cubic-bezier(.32,.72,0,1)}
+.dialog::before,.sheet::before{content:"";width:36px;height:5px;border-radius:3px;background:var(--fill2);align-self:center;flex:none}
+.dialog h2,.sheet h2{margin:0;font:700 22px/1.15 var(--font);letter-spacing:-.02em}
+.dialog-body{display:flex;flex-direction:column;gap:14px}
+.dialog-body p{margin:0}
+.dialog input,.dialog select,.dialog textarea{background:var(--surface)}
+.dialog-foot{display:flex;gap:8px;flex-wrap:wrap}
+.dialog-foot>*{flex:1 1 0}
+.sheet .row{background-color:var(--surface);border-radius:12px}
+@keyframes rise{from{transform:translateY(100%)}}
+@keyframes fade{from{opacity:0}}
+@media (min-width:700px){
+ .dialog{left:50%;right:auto;bottom:auto;top:50%;transform:translate(-50%,-50%);width:min(500px,92vw);border-radius:16px;padding:20px;animation:fade .2s ease-out;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+ .dialog::before{display:none}
+ .dialog-foot{justify-content:flex-end}.dialog-foot>*{flex:0 0 auto}
+}
+#toast{position:fixed;left:50%;bottom:78px;transform:translateX(-50%);z-index:30;background:rgba(44,44,46,.94);color:#fff;padding:10px 16px;border-radius:99px;font-weight:500;font-size:15px;max-width:88vw;text-align:center;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.on{opacity:1}
+</style>
+</head>
+<body>
+<div class="app">
+ <header class="top">
+  <div class="logo">SolarDesk<small id="co-name"></small></div>
+  <span class="demo-tag" title="Toutes les données affichées sont fictives">Démo<span class="wide">, données fictives</span></span>
+  <label class="profile"><span class="sr">Profil utilisé</span><select id="profile" data-c="profile"></select></label>
+ </header>
+ <div class="body">
+  <nav class="side" id="side" aria-label="Modules"></nav>
+  <main id="main"></main>
+ </div>
+ <nav class="tabs" id="tabs" aria-label="Modules"></nav>
+</div>
+<div id="sheet" hidden></div>
+<div id="modal" hidden></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+'use strict';
+/* ================= Données de référence et moteur de calcul ================= */
+const D=86400000,H=3600000;
+const COMMUNES=['Bandalungwa','Barumbu','Bumbu','Gombe','Kalamu','Kasa-Vubu','Kimbanseke','Kinshasa','Kintambo','Kisenso','Lemba','Limete','Lingwala','Makala','Maluku','Masina','Matete','Mont-Ngafula','Ndjili','Ngaba','Ngaliema','Ngiri-Ngiri','Nsele','Selembao'];
+const SITES=['Maison','Commerce','Bureau','École ou église'];
+const SOURCES=['WhatsApp','Facebook','Showroom','Recommandation','Appel','Terrain'];
+const PRESETS=[
+ {k:'led',name:'Ampoule LED',w:10,h:6},
+ {k:'tv',name:'Téléviseur',w:100,h:5},
+ {k:'dec',name:'Décodeur TV',w:20,h:5},
+ {k:'wifi',name:'Routeur Wi-Fi',w:12,h:24},
+ {k:'vent',name:'Ventilateur',w:60,h:8,motor:1},
+ {k:'frigo',name:'Réfrigérateur',w:150,h:10,motor:1},
+ {k:'congel',name:'Congélateur',w:200,h:10,motor:1},
+ {k:'clim1',name:'Climatiseur 1 CV',w:900,h:6,motor:1},
+ {k:'clim15',name:'Climatiseur 1,5 CV',w:1300,h:6,motor:1},
+ {k:'laptop',name:'Ordinateur portable',w:65,h:6},
+ {k:'pc',name:'Ordinateur de bureau',w:200,h:6},
+ {k:'imp',name:'Imprimante',w:50,h:1},
+ {k:'fer',name:'Fer à repasser',w:1000,h:0.5},
+ {k:'micro',name:'Four micro-ondes',w:1000,h:0.5},
+ {k:'lave',name:'Machine à laver',w:500,h:1,motor:1},
+ {k:'pompe',name:'Pompe à eau 1 CV',w:750,h:1,motor:1},
+ {k:'chauffe',name:'Chauffe-eau',w:1500,h:1}
+];
+const ROOFS={tole:['Toiture en tôle',1],dalle:['Dalle béton',1.3],sol:['Pose au sol',1.6]};
+const AUTON=[[0.5,'La nuit','une demi-journée'],[1,'1 jour','sans soleil'],[2,'2 jours','sans soleil']];
+const PST={nouveau:['Nouveau','info'],visite:['Visite planifiée','warn'],devis:['Devis envoyé','sun'],gagne:['Gagné','good'],perdu:['Perdu','mute']};
+const QST={brouillon:['Brouillon','mute'],envoye:['Envoyé','info'],accepte:['Accepté','good'],refuse:['Refusé','crit']};
+const IST={planifie:['Planifié','info'],encours:['En cours','warn'],termine:['Terminé','good']};
+const TST={ouvert:['Ouvert','crit'],encours:['En cours','warn'],resolu:['Résolu','good']};
+const PAY_METHODS=['Espèces','Mobile Money','Virement bancaire','Chèque'];
+const EXP_CATS=['Transport','Main-d’œuvre','Petit matériel','Autre'];
+
+function num(n,d){d=d||0;return new Intl.NumberFormat('fr-FR',{maximumFractionDigits:d,minimumFractionDigits:d}).format(n)}
+function money(n){return num(Math.round(n))+' $'}
+function qnum(n,ts){return 'DV-'+String(new Date(ts).getFullYear()).slice(2)+'-'+String(n).padStart(3,'0')}
+function tnum(n){return 'SAV-'+String(n).padStart(4,'0')}
+function addMonths(ts,m){const d=new Date(ts);d.setMonth(d.getMonth()+m);return d.getTime()}
+function normPhone(s){let d=String(s||'').replace(/\D/g,'');if(d.startsWith('00'))d=d.slice(2);if(d.length===10&&d[0]==='0')d='243'+d.slice(1);else if(d.length===9)d='243'+d;return d.length>=11&&d.length<=13?d:''}
+
+/* Dimensionnement : énergie journalière -> champ PV, onduleur, batteries, accessoires */
+function sizeKit(apps,opts,S,products){
+  const list=apps.filter(a=>a.qty>0&&a.w>0);
+  const E=list.reduce((s,a)=>s+a.w*a.qty*a.h,0);          // Wh par jour
+  const Pinst=list.reduce((s,a)=>s+a.w*a.qty,0);          // W installés
+  const Ppeak=Pinst*S.simult;                             // W appelés en même temps
+  const cat=c=>products.filter(p=>p.cat===c).sort((a,b)=>a.spec-b.spec);
+  const pans=cat('panneau'),invs=cat('onduleur'),bats=cat('batterie');
+  const panel=pans[pans.length-1];
+  const WpNeed=E/(S.psh*S.pr);
+  const nPan=E>0?Math.max(1,Math.ceil(WpNeed/panel.spec-0.02)):0;
+  const Wp=nPan*panel.spec;
+  const invNeed=Math.max(Ppeak*S.margin,Wp/S.pvRatio);
+  let inv=null,nInv=0;
+  for(let n=1;n<=8&&!inv;n++){const c=invs.find(i=>i.spec*n>=invNeed);if(c){inv=c;nInv=n}}
+  if(!inv){inv=invs[invs.length-1];nInv=Math.ceil(invNeed/inv.spec)}
+  const batNeed=E*opts.autonomy/(S.dod*S.invEff);         // Wh nominaux
+  const unit=bats[0].spec*1000;
+  let rem=E>0?Math.max(1,Math.ceil(batNeed/unit-0.1))*unit:0;
+  const batLines=[];
+  for(const b of bats.slice().reverse()){const k=Math.floor(rem/(b.spec*1000)+1e-9);if(k>0){batLines.push({p:b,qty:k});rem-=k*b.spec*1000}}
+  const P=id=>products.find(p=>p.id===id);
+  const roof=ROOFS[opts.roof]||ROOFS.tole;
+  const strings=Math.max(1,Math.ceil(nPan/8));
+  const cableM=Math.round((opts.dist||0)*2*strings);
+  const lines=[{pid:panel.id,label:panel.name,qty:nPan,pu:panel.price,cu:panel.cost,main:1},{pid:inv.id,label:inv.name,qty:nInv,pu:inv.price,cu:inv.cost,main:1}];
+  batLines.forEach(l=>lines.push({pid:l.p.id,label:l.p.name,qty:l.qty,pu:l.p.price,cu:l.p.cost,main:1}));
+  lines.push({pid:'acc-struct',label:'Structure de montage, '+roof[0].toLowerCase(),qty:nPan,pu:Math.round(P('acc-struct').price*roof[1]),cu:Math.round(P('acc-struct').cost*roof[1])});
+  if(cableM>0)lines.push({pid:'acc-cable',label:'Câble solaire 6 mm² (mètre)',qty:cableM,pu:P('acc-cable').price,cu:P('acc-cable').cost});
+  lines.push({pid:'acc-coffret',label:P('acc-coffret').name,qty:nInv,pu:P('acc-coffret').price,cu:P('acc-coffret').cost});
+  lines.push({pid:null,label:'Installation et mise en service',qty:1,pu:0,service:1});
+  relabor(lines,S);
+  const notes=[];
+  notes.push('Pointe calculée avec un coefficient de simultanéité de '+num(S.simult,2)+' et une marge onduleur de '+num((S.margin-1)*100)+' %.');
+  if(list.some(a=>a.motor))notes.push('Appareils à moteur relevés (froid, climatisation, pompe) : la marge couvre leur courant de démarrage.');
+  if(Wp/S.pvRatio>Ppeak*S.margin)notes.push('Onduleur choisi pour accepter toute la puissance du champ solaire.');
+  if(nInv>1)notes.push(nInv+' onduleurs à installer en parallèle.');
+  return {E,Pinst,Ppeak,WpNeed,batNeed,lines,notes};
+}
+function relabor(lines,S){const sv=lines.find(l=>l.service);if(!sv)return;const mat=lines.reduce((s,l)=>l.service?s:s+l.qty*l.pu,0);sv.pu=Math.max(100,Math.round(mat*S.laborPct/100))}
+function totals(lines,tva){const ht=lines.reduce((s,l)=>s+l.qty*l.pu,0);const t=ht*(tva||0)/100;return {ht,tva:t,ttc:ht+t}}
+function kitSum(lines,products){let wp=0,nPan=0,panW=0,invW=0,nInv=0,bat=0;
+  for(const l of lines){const p=products.find(x=>x.id===l.pid);if(!p)continue;
+    if(p.cat==='panneau'){nPan+=l.qty;wp+=l.qty*p.spec;panW=p.spec}
+    else if(p.cat==='onduleur'){nInv+=l.qty;invW+=l.qty*p.spec}
+    else if(p.cat==='batterie'){bat+=l.qty*p.spec}}
+  return {wp,nPan,panW,invW,nInv,bat}}
+function autonomyH(k,E,S){return E>0?k.bat*1000*S.dod*S.invEff/(E/24):0}
+function production(k,S){return k.wp*S.psh*S.pr}
+/* Coût d'achat du matériel d'un devis : coût figé sur la ligne, sinon coût actuel du produit */
+function matCost(lines,products){return lines.reduce((s,l)=>{if(!l.pid)return s;const p=products.find(x=>x.id===l.pid);return s+l.qty*(l.cu!=null?l.cu:(p&&p.cost)||0)},0)}
+
+/* ================= Jeu de données fictif ================= */
+function seed(){
+  const now=Date.now();
+  const day=(off,h,m)=>{const d=new Date(now);d.setHours(h||9,m||0,0,0);return d.getTime()+off*D};
+  const S={company:'Votre entreprise',address:'Showroom, Gombe, Kinshasa',hours:'du lundi au samedi, de 8 h 30 à 17 h',
+    welcome:'Bonjour et bienvenue chez {entreprise}. Comment pouvons-nous vous aider ?',
+    psh:4.5,pr:0.75,dod:0.9,invEff:0.93,simult:0.8,margin:1.25,pvRatio:1.3,laborPct:10,tva:16,validity:15,deposit:50};
+  const st={v:2,settings:S,
+    users:[{id:'adm',name:'Direction générale',role:'admin'},{id:'t1',name:'Patrick M.',role:'tech'},{id:'t2',name:'Jonathan K.',role:'tech'},{id:'t3',name:'Grâce N.',role:'tech'}],
+    products:[
+      {id:'pan550',cat:'panneau',name:'Panneau solaire 550 W',spec:550,price:140,cost:98,stock:86,min:30,warranty:144},
+      {id:'ond3',cat:'onduleur',name:'Onduleur hybride 3 kW',spec:3000,price:450,cost:320,stock:9,min:4,warranty:24},
+      {id:'ond5',cat:'onduleur',name:'Onduleur hybride 5 kW',spec:5000,price:750,cost:540,stock:7,min:4,warranty:24},
+      {id:'ond8',cat:'onduleur',name:'Onduleur hybride 8 kW',spec:8000,price:1300,cost:950,stock:3,min:3,warranty:24},
+      {id:'ond10',cat:'onduleur',name:'Onduleur hybride 10 kW',spec:10000,price:1700,cost:1250,stock:4,min:2,warranty:24},
+      {id:'ond12',cat:'onduleur',name:'Onduleur hybride 12 kW',spec:12000,price:2100,cost:1560,stock:2,min:1,warranty:24},
+      {id:'bat5',cat:'batterie',name:'Batterie lithium 5 kWh',spec:5,price:1100,cost:820,stock:12,min:6,warranty:60},
+      {id:'bat10',cat:'batterie',name:'Batterie lithium 10 kWh',spec:10,price:2000,cost:1500,stock:5,min:4,warranty:60},
+      {id:'bat15',cat:'batterie',name:'Batterie lithium 15 kWh',spec:15,price:2900,cost:2200,stock:1,min:2,warranty:60},
+      {id:'acc-struct',cat:'accessoire',name:'Structure de montage (par panneau)',spec:0,price:25,cost:15,stock:140,min:40,warranty:0},
+      {id:'acc-cable',cat:'accessoire',name:'Câble solaire 6 mm² (mètre)',spec:0,price:1.8,cost:1.1,stock:650,min:200,warranty:0},
+      {id:'acc-coffret',cat:'accessoire',name:'Coffret de protection DC/AC',spec:0,price:120,cost:75,stock:11,min:5,warranty:12}
+    ],
+    prospects:[],quotes:[],installs:[],warranties:[],tickets:[],moves:[],payments:[],expenses:[],log:[],seq:{q:36,t:108,n:0}};
+  const id=p=>p+(++st.seq.n);
+  const mk=arr=>arr.map(a=>{const p=PRESETS.find(x=>x.k===a[0]);return {k:p.k,name:p.name,w:p.w,qty:a[1],h:a[2]==null?p.h:a[2],motor:p.motor||0}});
+  const pro=o=>{const p=Object.assign({id:id('p'),notes:'',techId:null,visitAt:null},o);st.prospects.push(p);return p};
+  const quo=(p,techId,apps,opts,status,createdAt,sentAt,decidedAt)=>{
+    const o=Object.assign({autonomy:0.5,roof:'tole',dist:20,notes:''},opts),a=mk(apps),r=sizeKit(a,o,S,st.products);
+    const q={id:id('q'),num:qnum(++st.seq.q,createdAt),prospectId:p.id,techId,client:{name:p.name,phone:p.phone,commune:p.commune,site:p.site},apps:a,opts:o,E:r.E,Ppeak:r.Ppeak,lines:r.lines,tva:S.tva,status,createdAt,sentAt:sentAt||null,decidedAt:decidedAt||null};
+    st.quotes.push(q);return q};
+  const ins=(q,techId,date,status,startedAt,doneAt)=>{const i={id:id('i'),quoteId:q.id,prospectId:q.prospectId,client:q.client,techId,date,status,startedAt:startedAt||null,doneAt:doneAt||null};st.installs.push(i);return i};
+  const war=(i,client,phone,pid,label,sn,start)=>{const p=st.products.find(x=>x.id===pid);const w={id:id('w'),installId:i,client,phone,pid,label,sn,start,months:p.warranty};st.warranties.push(w);return w};
+  const L=(at,by,text,kind)=>st.log.push({at,by,text,kind});
+  const outs=(q,at,by)=>q.lines.forEach(l=>{if(l.pid)st.moves.push({at,pid:l.pid,qty:-l.qty,reason:'Chantier '+q.client.name,by})});
+
+  const p1=pro({name:'Mme Bokolo A.',phone:'+243 810 000 101',commune:'Ngaliema',site:'Maison',source:'WhatsApp',need:'Coupures fréquentes. Veut alimenter le frigo, la télévision et l’éclairage.',status:'nouveau',createdAt:now-3*H});
+  const p2=pro({name:'Pharmacie de Limete',phone:'+243 810 000 102',commune:'Limete',site:'Commerce',source:'Showroom',need:'Garder les frigos à médicaments et la caisse allumés pendant les coupures.',status:'visite',techId:'t1',visitAt:day(0,14),createdAt:now-2*D});
+  const p3=pro({name:'M. Tshibangu J.',phone:'+243 810 000 103',commune:'Mont-Ngafula',site:'Maison',source:'Facebook',need:'Maison neuve sans raccordement au réseau.',status:'visite',techId:'t2',visitAt:day(1,10),createdAt:now-1*D});
+  const p4=pro({name:'Cabinet comptable de la Gombe',phone:'+243 810 000 104',commune:'Gombe',site:'Bureau',source:'Recommandation',need:'Continuité des postes de travail et de la climatisation.',status:'devis',techId:'t1',visitAt:day(-3,10),createdAt:now-6*D});
+  const p5=pro({name:'École maternelle de Lemba',phone:'+243 810 000 105',commune:'Lemba',site:'École ou église',source:'Showroom',need:'Éclairage et ventilation des six salles de classe.',status:'devis',techId:'t3',visitAt:day(-6,9),createdAt:now-9*D});
+  const p6=pro({name:'M. Ilunga D.',phone:'+243 810 000 106',commune:'Kintambo',site:'Maison',source:'WhatsApp',need:'Toute la maison, avec un climatiseur dans le salon.',status:'gagne',techId:'t2',visitAt:day(-9,11),createdAt:now-12*D});
+  const p7=pro({name:'Restaurant de Bandal',phone:'+243 810 000 107',commune:'Bandalungwa',site:'Commerce',source:'Facebook',need:'Congélateurs et salle allumés toute la soirée.',status:'gagne',techId:'t1',visitAt:day(-48,10),createdAt:now-52*D});
+  const p8=pro({name:'Mme Kanku R.',phone:'+243 810 000 108',commune:'Matete',site:'Maison',source:'Appel',need:'Petit budget, éclairage et télévision.',status:'perdu',techId:'t3',visitAt:day(-11,15),createdAt:now-14*D});
+  const p9=pro({name:'M. Mukendi S.',phone:'+243 810 000 109',commune:'Ngaliema',site:'Maison',source:'Recommandation',need:'Villa avec deux climatiseurs et une pompe à eau.',status:'gagne',techId:'t3',visitAt:day(-4,9),createdAt:now-7*D});
+  pro({name:'Salon de coiffure de Lingwala',phone:'+243 810 000 110',commune:'Lingwala',site:'Commerce',source:'WhatsApp',need:'Séchoirs, tondeuses et éclairage, même pendant les coupures.',status:'visite',techId:'t1',visitAt:day(0,16,30),createdAt:now-1*D-4*H});
+
+  const q4=quo(p4,'t1',[['led',12,9],['laptop',6,8],['pc',2,8],['wifi',1],['imp',2,2],['clim15',2],['frigo',1]],{notes:'Local technique au rez-de-chaussée, toiture accessible.'},'envoye',day(-3,11),day(-2,9));
+  const q5=quo(p5,'t3',[['led',30,5],['vent',10,6],['laptop',4],['wifi',1,10],['imp',1,2],['frigo',1]],{roof:'tole',dist:30},'envoye',day(-6,10),day(-5,8));
+  const q6=quo(p6,'t2',[['led',10],['tv',2],['dec',1],['wifi',1],['frigo',1],['congel',1],['vent',3],['clim1',1],['fer',1],['laptop',2]],{},'accepte',day(-9,12),day(-9,15),day(-6,10));
+  const q7=quo(p7,'t1',[['led',16,8],['tv',2,10],['frigo',2],['congel',3],['vent',6,10],['micro',1,1],['wifi',1]],{autonomy:1,roof:'dalle',dist:25},'accepte',day(-48,12),day(-47,9),day(-45,10));
+  const q8=quo(p8,'t3',[['led',6],['tv',1],['dec',1],['frigo',1],['vent',2]],{},'refuse',day(-11,16),day(-10,9),day(-8,14));
+  const q9=quo(p9,'t3',[['led',14],['tv',2],['dec',2],['wifi',1],['frigo',2],['congel',1],['clim1',2,7],['pompe',1],['lave',1],['laptop',2],['vent',2]],{dist:25},'accepte',day(-4,11),day(-4,14),day(-1,16));
+
+  const i6=ins(q6,'t2',day(-1,9),'encours',day(-1,9,5));
+  const i7=ins(q7,'t1',day(-41,8),'termine',day(-41,8),day(-40,16));
+  ins(q9,'t3',day(2,9),'planifie');
+  outs(q7,day(-41,8),'t1');outs(q6,day(-1,9,5),'t2');
+  st.moves.push({at:day(-20,10),pid:'pan550',qty:40,reason:'Réception fournisseur',by:'adm'},{at:day(-20,10),pid:'bat5',qty:6,reason:'Réception fournisseur',by:'adm'},{at:day(-20,10),pid:'acc-cable',qty:300,reason:'Réception fournisseur',by:'adm'});
+  st.moves.sort((a,b)=>b.at-a.at);
+  const pay=(q,at,amount,method,kind,by,ref)=>st.payments.push({id:id('y'),quoteId:q.id,amount,method,kind,ref:ref||'',at,by});
+  const exp=(i,at,cat,label,amount,by)=>st.expenses.push({id:id('e'),installId:i?i.id:null,cat,label,amount,at,by});
+  const r50=x=>Math.round(x/50)*50,t7=totals(q7.lines,q7.tva).ttc,t6=totals(q6.lines,q6.tva).ttc;
+  pay(q7,day(-45,11),r50(t7*0.5),'Virement bancaire','Acompte','adm','VIR-1042');
+  pay(q7,day(-41,9),r50(t7*0.3),'Mobile Money','Tranche','t1','MM-58213');
+  pay(q6,day(-6,11),r50(t6*0.6),'Mobile Money','Acompte','t2','MM-60477');
+  exp(i7,day(-41,8),'Transport','Camionnette pour le matériel',60,'t1');
+  exp(i7,day(-41,17),'Main-d’œuvre','Aide-monteur, 2 jours',120,'t1');
+  exp(i7,day(-40,10),'Petit matériel','Chevilles, gaines et colliers',45,'t1');
+  exp(i6,day(-1,9),'Transport','Camionnette pour le matériel',50,'t2');
+  exp(i6,day(-1,17),'Main-d’œuvre','Aide-monteur, 1 jour',60,'t2');
+  exp(null,day(-3,12),'Transport','Carburant du véhicule de service',80,'adm');
+  exp(null,day(-10,9),'Autre','Forfait Internet du showroom',30,'adm');
+  st.payments.sort((a,b)=>b.at-a.at);st.expenses.sort((a,b)=>b.at-a.at);
+
+  const c7=q7.client;
+  war(i7.id,c7.name,c7.phone,'pan550','10 × Panneau solaire 550 W','LOT-2610-4471',i7.doneAt);
+  const w7=war(i7.id,c7.name,c7.phone,'ond5','Onduleur hybride 5 kW','OND-2610-0932',i7.doneAt);
+  war(i7.id,c7.name,c7.phone,'bat15','Batterie lithium 15 kWh','BAT-2610-2218',i7.doneAt);
+  war(i7.id,c7.name,c7.phone,'bat10','Batterie lithium 10 kWh','BAT-2610-2219',i7.doneAt);
+  const old=addMonths(now,-22);
+  war(null,'M. Kabongo P.','+243 810 000 120','pan550','4 × Panneau solaire 550 W','LOT-2502-1180',old);
+  war(null,'M. Kabongo P.','+243 810 000 120','ond3','Onduleur hybride 3 kW','OND-2502-0315',old);
+  war(null,'M. Kabongo P.','+243 810 000 120','bat5','Batterie lithium 5 kWh','BAT-2502-0771',old);
+
+  st.tickets.push(
+    {id:id('k'),num:tnum(++st.seq.t),client:'M. Kabongo P.',phone:'+243 810 000 120',subject:'Batterie qui se décharge trop vite',desc:'La batterie tombe à 20 % avant minuit.',priority:'normale',status:'resolu',techId:'t2',warrantyId:null,installId:null,source:'Appel',createdAt:day(-14,10),resolvedAt:day(-12,15),notes:[{at:day(-12,15),by:'t2',text:'Paramètres de charge corrigés sur l’onduleur. Autonomie revenue à la normale.'}]},
+    {id:id('k'),num:tnum(++st.seq.t),client:c7.name,phone:c7.phone,subject:'Onduleur en défaut le soir',desc:'L’onduleur affiche une alarme et coupe vers 20 h quand les congélateurs tournent.',priority:'haute',status:'encours',techId:'t1',warrantyId:w7.id,installId:i7.id,source:'Appel',createdAt:day(-1,10,40),resolvedAt:null,notes:[{at:day(-1,11,20),by:'t1',text:'Pris en charge. Passage prévu demain matin pour relever les alarmes.'}]},
+    {id:id('k'),num:tnum(++st.seq.t),client:'Mme Mbala C.',phone:'+243 810 000 121',subject:'La batterie ne dépasse pas 60 %',desc:'Depuis trois jours la batterie reste bloquée à 60 % même en plein soleil.',priority:'normale',status:'ouvert',techId:null,warrantyId:null,installId:null,source:'WhatsApp',createdAt:now-2*H,resolvedAt:null,notes:[]}
+  );
+
+  L(now-2*H,'bot','a ouvert le ticket '+tnum(st.seq.t)+' pour Mme Mbala C.','sav');
+  L(now-3*H,'bot','a créé le prospect Mme Bokolo A. (Ngaliema)','prospect');
+  L(day(-1,16),'t3','a enregistré l’accord de M. Mukendi S. sur le devis '+q9.num+', chantier planifié','devis');
+  L(day(-1,11,20),'t1','a pris en charge le ticket '+tnum(st.seq.t-1),'sav');
+  L(day(-1,9,5),'t2','a démarré le chantier M. Ilunga D., matériel sorti du stock','chantier');
+  L(day(-1,8,30),'adm','a affecté Patrick M. à la visite Salon de coiffure de Lingwala','prospect');
+  L(day(-2,9),'t1','a envoyé le devis '+q4.num+' au Cabinet comptable de la Gombe','devis');
+  L(day(-2,8,40),'adm','a affecté Patrick M. à la visite Pharmacie de Limete','prospect');
+  L(day(-4,11),'t3','a établi le devis '+q9.num+' pour M. Mukendi S.','devis');
+  L(day(-5,8),'t3','a envoyé le devis '+q5.num+' à l’École maternelle de Lemba','devis');
+  L(day(-6,10),'t2','a enregistré l’accord de M. Ilunga D. sur le devis '+q6.num,'devis');
+  L(day(-8,14),'t3','a noté le refus de Mme Kanku R. sur le devis '+q8.num,'devis');
+  L(day(-12,15),'t2','a résolu le ticket '+tnum(st.seq.t-2),'sav');
+  L(day(-20,10),'adm','a enregistré une réception fournisseur : 40 panneaux, 6 batteries, 300 m de câble','stock');
+  L(day(-6,11),'t2','a encaissé '+money(r50(t6*0.6))+' de M. Ilunga D. (Mobile Money)','finance');
+  L(day(-3,12),'adm','a enregistré une dépense de 80 $ : carburant du véhicule de service','finance');
+  st.log.sort((a,b)=>b.at-a.at);
+  return st;
+}
+if(typeof module!=='undefined')module.exports={sizeKit,totals,kitSum,autonomyH,production,matCost,seed,normPhone,money,num};
+/* ================= Application : état, outils, vues commerciales ================= */
+const KEY='solardesk-demo-v1';
+function loadDB(){try{const s=localStorage.getItem(KEY);if(!s)return null;const d=JSON.parse(s);return d&&d.v===2?d:null}catch(e){return null}}
+let DB=loadDB()||seed();
+function save(){try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){}}
+const UI={user:'adm',view:'dash',arg:null,wiz:null,chat:null,tab:{},more:false,waAsk:null,find:''};
+const VIEWS={},ACT={},INP={},CHG={},SUB={};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const me=()=>DB.users.find(u=>u.id===UI.user)||DB.users[0];
+const isAdmin=()=>me().role==='admin';
+const userName=id=>id==='bot'?'L’assistant WhatsApp':(DB.users.find(u=>u.id===id)||{name:'Non affecté'}).name;
+const techs=()=>DB.users.filter(u=>u.role==='tech');
+const P=id=>DB.products.find(p=>p.id===id);
+const pro=id=>DB.prospects.find(p=>p.id===id);
+const quo=id=>DB.quotes.find(q=>q.id===id);
+const ins=id=>DB.installs.find(i=>i.id===id);
+const tik=id=>DB.tickets.find(t=>t.id===id);
+const nid=p=>p+(++DB.seq.n);
+const qt=q=>totals(q.lines,q.tva);
+const money2=n=>Number.isInteger(n)?money(n):num(n,2)+' $';
+function logEvent(text,kind,by){DB.log.unshift({at:Date.now(),by:by||UI.user,text,kind});if(DB.log.length>300)DB.log.length=300}
+
+const F1=new Intl.DateTimeFormat('fr-FR',{day:'numeric',month:'short'});
+const F2=new Intl.DateTimeFormat('fr-FR',{hour:'2-digit',minute:'2-digit'});
+const F3=new Intl.DateTimeFormat('fr-FR',{weekday:'long',day:'numeric',month:'long'});
+const F4=new Intl.DateTimeFormat('fr-FR',{day:'numeric',month:'long',year:'numeric'});
+const dshort=ts=>F1.format(ts),dlong=ts=>F4.format(ts);
+function dayDiff(ts){const a=new Date();a.setHours(0,0,0,0);const b=new Date(ts);b.setHours(0,0,0,0);return Math.round((b-a)/D)}
+function dayName(ts){const n=dayDiff(ts);return n===0?'aujourd’hui':n===1?'demain':n===-1?'hier':'le '+F1.format(ts)}
+function when(ts){return dayName(ts)+' à '+F2.format(ts)}
+function rel(ts){const d=Date.now()-ts;if(d<0)return when(ts);return d<60000?'à l’instant':d<H?'il y a '+Math.round(d/60000)+' min':d<D?'il y a '+Math.round(d/H)+' h':'il y a '+Math.round(d/D)+' j'}
+function iso(ts){const d=new Date(ts),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())}
+
+const ICONS={
+ grid:'<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>',
+ users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.7a3.5 3.5 0 0 1 0 6.6M18 14.6c2 .8 3.5 2.6 3.5 5.4"/>',
+ doc:'<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',
+ home:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
+ box:'<path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5l9 4.5 9-4.5M12 12v9"/>',
+ shield:'<path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.800-1-8-4.500-8-9V6z"/><path d="M9 12l2.2 2.200L15 10"/>',
+ chat:'<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12.500h5"/>',
+ sliders:'<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
+ sun:'<circle cx="12" cy="12" r="3.5"/><path d="M12 2.500v3M12 18.500v3M2.500 12h3M18.500 12h3M5.300 5.300l2.100 2.100M16.600 16.600l2.100 2.100M5.300 18.700l2.100-2.100M16.600 7.400l2.100-2.100"/>',
+ bolt:'<path d="M13 2 5 13.500h6L10 22l8-11.500h-6z"/>',
+ plus:'<path d="M12 5v14M5 12h14"/>',
+ more:'<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',
+ back:'<path d="M15 5l-7 7 7 7"/>',
+ send:'<path d="M3 11.500 21 3l-7 18-3-7.500z"/>',
+ face:'<circle cx="12" cy="12" r="9"/><path d="M9 10v1M15 10v1M8.500 14.500c1 1.300 2.200 2 3.500 2s2.500-.700 3.500-2"/>',
+ coin:'<circle cx="12" cy="12" r="9"/><path d="M14.800 9.300c-.500-.900-1.500-1.400-2.800-1.400-1.700 0-2.900.800-2.900 2.100 0 3 5.900 1.400 5.900 4.300 0 1.300-1.300 2.100-3 2.100-1.400 0-2.500-.600-3-1.500M12 6v1.900M12 16.400V18"/>'
+};
+const icon=n=>'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">'+(ICONS[n]||'')+'</svg>';
+const pill=(map,s)=>{const m=map[s]||['?','mute'];return '<span class="pill '+m[1]+'">'+m[0]+'</span>'};
+const opt=(list,cur)=>list.map(o=>{const v=Array.isArray(o)?o[0]:o,l=Array.isArray(o)?o[1]:o;return '<option value="'+esc(v)+'"'+(String(v)===String(cur)?' selected':'')+'>'+esc(l)+'</option>'}).join('');
+const fld=(label,inner,hint)=>'<label class="fld"><span>'+label+'</span>'+inner+(hint?'<small>'+hint+'</small>':'')+'</label>';
+const empty=t=>'<div class="empty">'+t+'</div>';
+const sec=(t,n,extra)=>'<h2 class="sh">'+t+(n==null?'':'<span class="cnt">'+n+'</span>')+(extra||'')+'</h2>';
+const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+function head(t,act,back,subt){return '<div class="vh">'+(back?'<button class="back" data-a="go" data-v="'+back+'">'+icon('back')+'Retour</button>':'')+'<div class="vh-row"><h1>'+esc(t)+'</h1>'+(act?'<div class="vh-act">'+act+'</div>':'')+'</div>'+(subt?'<p class="subt">'+subt+'</p>':'')+'</div>'}
+function chips(key,items,cur,count){return '<div class="chips" role="group" aria-label="Filtrer">'+items.map(([k,l])=>'<button class="chip'+(k===cur?' on':'')+'" data-a="tab" data-k="'+key+'" data-val="'+k+'">'+l+(count?'<b>'+count(k)+'</b>':'')+'</button>').join('')+'</div>'}
+function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('on'),2600)}
+
+/* ---------- fenêtres ---------- */
+let MODAL=null;
+function openModal(m){MODAL=m;const el=$('#modal');
+  el.innerHTML='<div class="scrim" data-a="modal-x"></div><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="m-title"><h2 id="m-title">'+esc(m.title)+'</h2><div class="dialog-body">'+m.body+'<p class="err" id="m-err" role="alert" hidden></p></div><div class="dialog-foot"><button class="btn" data-a="modal-x">'+(m.ok?'Annuler':'Fermer')+'</button>'+(m.ok?'<button class="btn '+(m.danger?'danger':'primary')+'" data-a="modal-ok">'+esc(m.okLabel||'Valider')+'</button>':'')+'</div></div>';
+  el.hidden=false;const f=el.querySelector('input,select,textarea');if(f)f.focus()}
+function closeModal(){MODAL=null;const el=$('#modal');el.hidden=true;el.innerHTML=''}
+function mErr(t){const e=$('#m-err');if(e){e.textContent=t;e.hidden=false}return false}
+ACT['modal-x']=closeModal;
+ACT['modal-ok']=()=>{if(MODAL&&MODAL.ok()!==false)closeModal()};
+
+/* ---------- navigation ---------- */
+const NAV={
+ admin:[['dash','Tableau de bord','grid','Accueil'],['prospects','Prospects','users'],['quotes','Devis','doc'],['installs','Chantiers','home'],['finance','Finances','coin'],['presence','Présence','face'],['stock','Stock','box'],['sav','Garanties et SAV','shield'],['bot','Assistant WhatsApp','chat'],['settings','Paramètres','sliders']],
+ tech:[['day','Ma journée','sun','Journée'],['wizard','État des lieux','bolt','Relevé'],['quotes','Mes devis','doc','Devis'],['installs','Chantiers','home'],['sav','SAV','shield']]};
+const ROOT={prospect:'prospects',quote:'quotes',install:'installs',ticket:'sav'};
+function badgeN(v){
+  if(v==='prospects')return DB.prospects.filter(p=>p.status==='nouveau').length;
+  if(v==='sav')return isAdmin()?DB.tickets.filter(t=>t.status==='ouvert').length:DB.tickets.filter(t=>t.techId===UI.user&&t.status!=='resolu').length;
+  if(v==='stock')return DB.products.filter(p=>stockState(p)[1]!=='good').length;
+  if(v==='installs'&&!isAdmin())return DB.installs.filter(i=>i.techId===UI.user&&i.status!=='termine').length;
+  if(v==='finance')return DB.installs.filter(i=>{const f=fin(i);return f.st[1]==='crit'||(f.st[1]==='warn'&&i.status==='planifie'&&i.date-Date.now()<3*D)}).length;
+  return 0}
+const badge=v=>{const n=badgeN(v);return n?'<span class="bdg">'+n+'</span>':''};
+function renderNav(){
+  const items=NAV[me().role],cur=ROOT[UI.view]||UI.view;
+  $('#side').innerHTML=items.map(([v,l,i])=>'<button class="'+(cur===v?'on':'')+'" data-a="go" data-v="'+v+'">'+icon(i)+'<span>'+l+'</span>'+badge(v)+'</button>').join('');
+  const first=items.length>5?items.slice(0,4):items,rest=items.length>5?items.slice(4):[];
+  $('#tabs').innerHTML=first.map(([v,l,i,s])=>'<button class="'+(cur===v?'on':'')+'" data-a="go" data-v="'+v+'">'+icon(i)+'<span>'+(s||l)+'</span>'+badge(v)+'</button>').join('')+
+    (rest.length?'<button class="'+(rest.some(r=>r[0]===cur)?'on':'')+'" data-a="more" aria-expanded="'+UI.more+'">'+icon('more')+'<span>Plus</span>'+(rest.some(r=>badgeN(r[0]))?'<span class="bdg">!</span>':'')+'</button>':'');
+  const sh=$('#sheet');
+  if(!UI.more||!rest.length){sh.hidden=true;sh.innerHTML='';return}
+  sh.hidden=false;
+  sh.innerHTML='<div class="scrim" data-a="more"></div><div class="sheet"><h2>Autres modules</h2>'+rest.map(([v,l,i])=>'<button class="row" data-a="go" data-v="'+v+'">'+icon(i)+'<span class="row-main"><b>'+l+'</b></span>'+badge(v)+'</button>').join('')+'</div>';
+}
+function render(keep){
+  $('#co-name').textContent=DB.settings.company;
+  $('#profile').innerHTML=DB.users.map(u=>'<option value="'+u.id+'"'+(u.id===UI.user?' selected':'')+'>'+(u.role==='admin'?'Administrateur général':esc(u.name)+', technicien')+'</option>').join('');
+  renderNav();
+  const m=$('#main'),st=m.scrollTop;
+  m.innerHTML='<div class="wrap">'+(VIEWS[UI.view]||VIEWS.dash)()+'</div>';
+  m.scrollTop=keep===false?0:st;
+  if(UI.view==='bot'){const l=$('#chat-log');if(l)l.scrollTop=l.scrollHeight}
+}
+function go(v,arg){UI.view=v;UI.arg=arg||null;UI.more=false;render(false)}
+ACT.go=d=>{UI.from=UI.view;go(d.v,d.id)};
+ACT.more=()=>{UI.more=!UI.more;renderNav()};
+ACT['intro-x']=()=>{DB.hideIntro=1;save();render()};
+ACT.tab=d=>{UI.tab[d.k]=d.val;render()};
+CHG.profile=el=>{UI.user=el.value;UI.wiz=null;go(isAdmin()?'dash':'day')};
+
+/* ---------- stock : état d'un produit ---------- */
+function reserved(pid){return DB.installs.filter(i=>i.status==='planifie').reduce((s,i)=>{const q=quo(i.quoteId),l=q&&q.lines.find(x=>x.pid===pid);return s+(l?l.qty:0)},0)}
+function stockState(p){const free=p.stock-reserved(p.id);return p.stock<=0||free<=0?['Rupture','crit']:free<p.min?['Stock bas','warn']:['Correct','good']}
+
+/* ---------- finances : situation d'un chantier ---------- */
+const paidOf=q=>DB.payments.filter(y=>y.quoteId===q.id).reduce((s,y)=>s+y.amount,0);
+const expOf=i=>DB.expenses.filter(e=>e.installId===i.id).reduce((s,e)=>s+e.amount,0);
+function fin(i){const q=quo(i.quoteId),t=qt(q),paid=paidOf(q),rest=Math.max(0,t.ttc-paid),mat=matCost(q.lines,DB.products),ex=expOf(i),margin=t.ht-mat-ex,dep=t.ttc*DB.settings.deposit/100;
+  const st=rest<1?['Soldé','good']:i.status==='termine'?['Solde à encaisser','crit']:paid<dep-1?['Acompte attendu','warn']:['Acompte reçu','info'];
+  return {q,t,paid,rest,mat,ex,margin,pct:t.ht?100*margin/t.ht:0,st,dep}}
+
+/* ================= Tableau de bord (administrateur) ================= */
+function todos(){const now=Date.now(),t=[];
+  DB.tickets.filter(k=>k.status==='ouvert'&&!k.techId).forEach(k=>t.push({sev:'crit',text:'Ticket '+k.num+' à affecter',sub:k.client+' : '+k.subject,v:'ticket',id:k.id,cta:'Affecter'}));
+  DB.prospects.filter(p=>p.status==='nouveau').forEach(p=>t.push({sev:'info',text:p.name+' attend une visite technique',sub:p.commune+', reçu '+rel(p.createdAt)+' via '+p.source,v:'prospect',id:p.id,cta:'Affecter'}));
+  DB.quotes.filter(q=>q.status==='envoye'&&now-q.sentAt>3*D).forEach(q=>t.push({sev:'warn',text:'Devis '+q.num+' sans réponse depuis '+Math.floor((now-q.sentAt)/D)+' jours',sub:q.client.name+', '+money(qt(q).ttc),v:'quote',id:q.id,cta:'Relancer'}));
+  DB.products.forEach(p=>{const s=stockState(p);if(s[1]!=='good'){const r=reserved(p.id);t.push({sev:s[1],text:p.name+' : '+num(p.stock)+' en stock',sub:'Seuil d’alerte '+num(p.min)+(r?', '+num(r)+' réservé'+(r>1?'s':'')+' pour un chantier':''),v:'stock',id:'',cta:'Voir'})}});
+  DB.installs.forEach(i=>{const f=fin(i);
+    if(f.st[1]==='crit')t.unshift({sev:'crit',text:'Solde de '+money(f.rest)+' à encaisser',sub:i.client.name+', chantier terminé '+rel(i.doneAt),v:'install',id:i.id,cta:'Relancer'});
+    else if(f.st[1]==='warn'&&i.status==='planifie'&&i.date-now<3*D)t.push({sev:'warn',text:'Acompte non reçu avant le chantier',sub:i.client.name+', installation '+dayName(i.date),v:'install',id:i.id,cta:'Voir'})});
+  return t}
+VIEWS.dash=()=>{
+  const now=Date.now();
+  const open=DB.prospects.filter(p=>['nouveau','visite','devis'].includes(p.status));
+  const pend=DB.quotes.filter(q=>q.status==='envoye');
+  const acc=DB.quotes.filter(q=>q.status==='accepte'),ref=DB.quotes.filter(q=>q.status==='refuse');
+  const rate=acc.length+ref.length?Math.round(100*acc.length/(acc.length+ref.length))+' %':'–';
+  const signed=acc.filter(q=>now-(q.decidedAt||q.createdAt)<30*D).reduce((s,q)=>s+qt(q).ttc,0);
+  const sites=DB.installs.filter(i=>i.status!=='termine'),run=sites.filter(i=>i.status==='encours').length;
+  const tk=DB.tickets.filter(t=>t.status!=='resolu'),tkOpen=tk.filter(t=>t.status==='ouvert').length;
+  const td=todos();
+  const fins=DB.installs.map(fin),due=fins.reduce((s,f)=>s+f.rest,0),late=fins.filter(f=>f.st[1]==='crit').length;
+  const cnt=k=>DB.prospects.filter(p=>p.status===k).length,max=Math.max(1,...Object.keys(PST).map(cnt));
+  const fnCls={devis:'sun',gagne:'good',perdu:'mute'};
+  const logs=UI.tab.logAll?DB.log.slice(0,60):DB.log.slice(0,8);
+  const intro=DB.hideIntro?'':'<div class="card stack"><div><b style="font-size:17px">Bienvenue dans la démonstration</b><p class="sub" style="margin:4px 0 0">Cet outil réunit les devis, les chantiers, le stock, les garanties et les paiements d’une entreprise solaire. Les données sont fictives : vous pouvez tout essayer.</p></div><ol class="guide"><li>Vous êtes dans l’espace de l’administrateur, qui voit toute l’activité.</li><li>En haut à droite, choisissez un technicien pour faire un état des lieux et envoyer un devis sur WhatsApp.</li><li>Revenez ensuite ici : le devis, le chantier et les paiements apparaissent.</li></ol><div class="btns"><button class="btn brand" data-a="intro-x">Commencer</button></div></div>';
+  return head('Tableau de bord','','',cap(F3.format(now))+'. Données fictives de démonstration.')+intro+
+  '<div class="kpis">'+
+   '<button class="kpi" data-a="go" data-v="prospects"><span>Prospects en cours</span><b>'+open.length+'</b><small>'+cnt('nouveau')+' à affecter</small></button>'+
+   '<button class="kpi" data-a="go" data-v="quotes"><span>Devis en attente</span><b>'+pend.length+'</b><small>'+money(pend.reduce((s,q)=>s+qt(q).ttc,0))+' TTC</small></button>'+
+   '<button class="kpi" data-a="go" data-v="quotes"><span>Signé sur 30 jours</span><b>'+money(signed)+'</b><small>'+(rate==='–'?'aucun devis décidé':rate+' des devis acceptés')+'</small></button>'+
+   '<button class="kpi'+(late?' alert':'')+'" data-a="go" data-v="finance"><span>Reste à encaisser</span><b>'+money(due)+'</b><small>'+(late?late+' chantier'+(late>1?'s':'')+' terminé'+(late>1?'s':'')+' non soldé'+(late>1?'s':''):'aucun solde en retard')+'</small></button>'+
+   '<button class="kpi" data-a="go" data-v="installs"><span>Chantiers actifs</span><b>'+sites.length+'</b><small>'+run+' en cours, '+(sites.length-run)+' planifié'+(sites.length-run>1?'s':'')+'</small></button>'+
+   '<button class="kpi'+(tkOpen?' alert':'')+'" data-a="go" data-v="sav"><span>Tickets SAV ouverts</span><b>'+tk.length+'</b><small>'+tkOpen+' sans technicien</small></button>'+
+  '</div>'+
+  '<div class="cols"><div>'+
+   sec('À traiter',td.length)+
+   '<div class="list">'+(td.map(x=>'<button class="row sv-'+x.sev+'" data-a="go" data-v="'+x.v+'" data-id="'+x.id+'"><span class="row-main"><b>'+esc(x.text)+'</b><span class="sub">'+esc(x.sub)+'</span></span><span class="cta-t">'+x.cta+'</span></button>').join('')||empty('Rien en attente.'))+'</div>'+
+   sec('Activité des techniciens')+
+   '<div class="tbl-wrap"><table><thead><tr><th>Technicien</th><th class="n">Visites</th><th class="n">Devis</th><th class="n">Montant</th><th class="n">Signés</th><th class="n">Chantiers</th><th class="n">SAV</th></tr></thead><tbody>'+
+   techs().map(u=>{const qs=DB.quotes.filter(q=>q.techId===u.id);return '<tr><td><b>'+esc(u.name)+'</b></td><td class="n">'+DB.prospects.filter(p=>p.techId===u.id&&p.status==='visite').length+'</td><td class="n">'+qs.length+'</td><td class="n">'+money(qs.reduce((s,q)=>s+qt(q).ttc,0))+'</td><td class="n">'+qs.filter(q=>q.status==='accepte').length+'</td><td class="n">'+DB.installs.filter(i=>i.techId===u.id&&i.status!=='termine').length+'</td><td class="n">'+DB.tickets.filter(t=>t.techId===u.id&&t.status!=='resolu').length+'</td></tr>'}).join('')+
+   '</tbody></table></div>'+
+  '</div><div>'+
+   sec('Parcours des prospects')+
+   '<div class="card funnel">'+Object.entries(PST).map(([k,v])=>'<div class="fn '+(fnCls[k]||'')+'"><span>'+v[0]+'</span><i><u style="width:'+Math.round(100*cnt(k)/max)+'%"></u></i><b>'+cnt(k)+'</b></div>').join('')+'</div>'+
+   sec('Journal d’activité',null,'<button class="link" data-a="tab" data-k="logAll" data-val="'+(UI.tab.logAll?'':'1')+'">'+(UI.tab.logAll?'Réduire':'Tout afficher')+'</button>')+
+   '<div class="card"><ol class="journal">'+logs.map(l=>'<li><time>'+rel(l.at)+'</time><span><b>'+esc(userName(l.by))+'</b> '+esc(l.text)+'</span></li>').join('')+'</ol></div>'+
+  '</div></div>';
+};
+
+/* ================= Ma journée (technicien) ================= */
+VIEWS.day=()=>{const u=me();
+  const visits=DB.prospects.filter(p=>p.techId===u.id&&p.status==='visite').sort((a,b)=>a.visitAt-b.visitAt);
+  const sites=DB.installs.filter(i=>i.techId===u.id&&i.status!=='termine').sort((a,b)=>a.date-b.date);
+  const tks=DB.tickets.filter(t=>t.techId===u.id&&t.status!=='resolu');
+  const pend=DB.quotes.filter(q=>q.techId===u.id&&(q.status==='envoye'||q.status==='brouillon'));
+  return head('Bonjour '+u.name.split(' ')[0],'','',cap(F3.format(Date.now())))+
+  '<button class="cta" data-a="wiz-new">'+icon('bolt')+'<span><b>Nouvel état des lieux</b><small>Relever les appareils, calculer le kit, envoyer le devis</small></span></button>'+
+  sec('Visites à faire',visits.length)+
+  '<div class="list">'+(visits.map(p=>'<div class="row" style="flex-wrap:wrap"><span class="row-main"><b>'+esc(p.name)+'</b><span class="sub">'+esc(cap(when(p.visitAt)))+', '+esc(p.commune)+', '+esc(p.site.toLowerCase())+'</span><span class="sub">'+esc(p.need)+'</span><span class="sub">'+esc(p.phone)+'</span></span><button class="btn brand wide" data-a="wiz-new" data-id="'+p.id+'">Démarrer le relevé</button></div>').join('')||empty('Aucune visite affectée.'))+'</div>'+
+  sec('Mes chantiers',sites.length)+
+  '<div class="list">'+(sites.map(insRow).join('')||empty('Aucun chantier en cours.'))+'</div>'+
+  sec('Mes tickets SAV',tks.length)+
+  '<div class="list">'+(tks.map(tikRow).join('')||empty('Aucun ticket ouvert.'))+'</div>'+
+  sec('Devis à suivre',pend.length)+
+  '<div class="list">'+(pend.map(quoRow).join('')||empty('Aucun devis en attente.'))+'</div>';
+};
+
+/* ================= Prospects ================= */
+function proRow(p){return '<button class="row" data-a="go" data-v="prospect" data-id="'+p.id+'"><span class="row-main"><b>'+esc(p.name)+'</b><span class="sub">'+esc(p.commune)+', '+esc(p.site.toLowerCase())+', via '+esc(p.source)+'</span><span class="sub">'+(p.techId?esc(userName(p.techId)):'Non affecté')+(p.visitAt&&p.status==='visite'?', visite '+esc(when(p.visitAt)):'')+'</span></span><span class="row-end">'+pill(PST,p.status)+'<span class="sub">'+rel(p.createdAt)+'</span></span></button>'}
+VIEWS.prospects=()=>{const f=UI.tab.pro||'tous';
+  const list=DB.prospects.filter(p=>f==='tous'||p.status===f).sort((a,b)=>b.createdAt-a.createdAt);
+  return head('Prospects','<button class="btn primary" data-a="pro-new">'+icon('plus')+'Nouveau prospect</button>')+
+   chips('pro',[['tous','Tous']].concat(Object.entries(PST).map(([k,v])=>[k,v[0]])),f,k=>k==='tous'?DB.prospects.length:DB.prospects.filter(p=>p.status===k).length)+
+   '<div class="list">'+(list.map(proRow).join('')||empty('Aucun prospect à cette étape.'))+'</div>'};
+VIEWS.prospect=()=>{const p=pro(UI.arg);if(!p)return head('Prospect','','prospects')+empty('Prospect introuvable.');
+  const qs=DB.quotes.filter(q=>q.prospectId===p.id),adm=isAdmin();
+  const act=[];
+  if(adm&&(p.status==='nouveau'||p.status==='visite'))act.push('<button class="btn primary" data-a="pro-assign" data-id="'+p.id+'">'+(p.techId?'Modifier la visite':'Affecter un technicien')+'</button>');
+  if(!adm&&p.status==='visite')act.push('<button class="btn primary" data-a="wiz-new" data-id="'+p.id+'">Démarrer le relevé</button>');
+  if(adm&&!['gagne','perdu'].includes(p.status))act.push('<button class="btn" data-a="pro-lost" data-id="'+p.id+'">Marquer perdu</button>');
+  return head(p.name,pill(PST,p.status),adm?'prospects':'day')+
+  '<div class="card"><dl class="kv"><dt>Téléphone</dt><dd>'+esc(p.phone||'Non renseigné')+'</dd><dt>Site</dt><dd>'+esc(p.site)+', '+esc(p.commune)+'</dd><dt>Origine</dt><dd>'+esc(p.source)+', '+rel(p.createdAt)+'</dd><dt>Besoin</dt><dd>'+esc(p.need||'Non précisé')+'</dd><dt>Technicien</dt><dd>'+(p.techId?esc(userName(p.techId)):'Non affecté')+'</dd><dt>Visite</dt><dd>'+(p.visitAt?esc(when(p.visitAt)):'Non planifiée')+'</dd></dl></div>'+
+  (act.length?'<div class="btns">'+act.join('')+'</div>':'')+
+  sec('Devis',qs.length)+'<div class="list">'+(qs.map(quoRow).join('')||empty('Aucun devis. Il sera créé par le technicien à la fin du relevé.'))+'</div>'};
+ACT['pro-new']=()=>openModal({title:'Nouveau prospect',okLabel:'Créer',
+  body:fld('Nom','<input id="m-name" type="text" autocomplete="off">')+fld('Téléphone WhatsApp','<input id="m-phone" type="tel" placeholder="+243 8…">')+'<div class="grid2">'+fld('Commune','<select id="m-commune">'+opt(COMMUNES,'Gombe')+'</select>')+fld('Type de site','<select id="m-site">'+opt(SITES,'Maison')+'</select>')+'</div>'+fld('Origine','<select id="m-source">'+opt(SOURCES.filter(s=>s!=='Terrain'),'Showroom')+'</select>')+fld('Besoin exprimé','<textarea id="m-need"></textarea>'),
+  ok(){const name=$('#m-name').value.trim();if(!name)return mErr('Indiquez le nom du prospect.');
+    const p={id:nid('p'),name,phone:$('#m-phone').value.trim(),commune:$('#m-commune').value,site:$('#m-site').value,source:$('#m-source').value,need:$('#m-need').value.trim(),status:'nouveau',techId:null,visitAt:null,createdAt:Date.now(),notes:''};
+    DB.prospects.push(p);logEvent('a créé le prospect '+p.name+' ('+p.commune+')','prospect');save();go('prospect',p.id);toast('Prospect créé')}});
+ACT['pro-assign']=d=>{const p=pro(d.id),base=p.visitAt||Date.now()+D,hh=p.visitAt?String(new Date(p.visitAt).getHours()).padStart(2,'0'):'10';
+  const hours=[];for(let h=8;h<=17;h++)hours.push([String(h).padStart(2,'0'),h+' h 00']);
+  openModal({title:'Affecter la visite',okLabel:'Affecter',
+   body:'<p>'+esc(p.name)+', '+esc(p.commune)+'</p>'+fld('Technicien','<select id="m-tech">'+opt(techs().map(t=>[t.id,t.name]),p.techId)+'</select>')+'<div class="grid2">'+fld('Date de la visite','<input id="m-date" type="date" value="'+iso(base)+'">')+fld('Heure','<select id="m-hour">'+opt(hours,hh)+'</select>')+'</div>',
+   ok(){const dv=$('#m-date').value;if(!dv)return mErr('Choisissez une date.');
+    p.techId=$('#m-tech').value;p.visitAt=new Date(dv+'T'+$('#m-hour').value+':00:00').getTime();if(p.status==='nouveau')p.status='visite';
+    logEvent('a affecté '+userName(p.techId)+' à la visite '+p.name+', '+when(p.visitAt),'prospect');save();render();toast('Visite affectée à '+userName(p.techId))}})};
+ACT['pro-lost']=d=>{const p=pro(d.id);openModal({title:'Marquer ce prospect perdu ?',okLabel:'Marquer perdu',danger:1,body:'<p>'+esc(p.name)+' sortira des prospects en cours.</p>',ok(){p.status='perdu';logEvent('a classé le prospect '+p.name+' comme perdu','prospect');save();render()}})};
+
+/* ================= État des lieux : relevé, calcul, devis ================= */
+function newWiz(pid){const p=pid&&pro(pid);return {step:1,prospectId:p?p.id:null,
+  client:p?{name:p.name,phone:p.phone,commune:p.commune,site:p.site}:{name:'',phone:'',commune:'Gombe',site:'Maison'},
+  apps:PRESETS.map(a=>({k:a.k,name:a.name,w:a.w,h:a.h,motor:a.motor||0,qty:0})),opts:{autonomy:0.5,roof:'tole',dist:20,notes:''},lines:null,res:null,err:''}}
+ACT['wiz-new']=d=>{UI.wiz=newWiz(d.id);go('wizard')};
+function wizE(){const w=UI.wiz;return {E:w.apps.reduce((s,a)=>s+a.w*a.qty*a.h,0),P:w.apps.reduce((s,a)=>s+a.w*a.qty,0)*DB.settings.simult}}
+function wizSum(){const s=wizE(),e=$('#wz-e'),p=$('#wz-p');if(e)e.textContent=num(s.E/1000,1)+' kWh';if(p)p.textContent=num(s.P/1000,1)+' kW'}
+function kitSVG(lines,E,Ppeak){const S=DB.settings,k=kitSum(lines,DB.products),prod=production(k,S),cov=E>0?Math.round(100*prod/E):0,au=autonomyH(k,E,S);
+  const box=(x,y,cap,val,det)=>'<rect class="box" x="'+x+'" y="'+y+'" width="108" height="80" rx="14"/><text class="cap" x="'+(x+54)+'" y="'+(y+21)+'" text-anchor="middle">'+cap+'</text><text class="val" x="'+(x+54)+'" y="'+(y+48)+'" text-anchor="middle" style="font-size:'+(val.length>8?16:20)+'px">'+val+'</text><text class="det" x="'+(x+54)+'" y="'+(y+66)+'" text-anchor="middle">'+det+'</text>';
+  const side=(x,cap,val,det)=>'<text class="cap" x="'+x+'" y="141" text-anchor="middle">'+cap+'</text><text class="val" x="'+x+'" y="166" text-anchor="middle" style="font-size:18px">'+val+'</text><text class="det" x="'+x+'" y="184" text-anchor="middle">'+det+'</text>';
+  return '<svg class="schema" viewBox="0 0 360 206" role="img" aria-label="Schéma du kit : '+num(k.wp/1000,1)+' kWc de panneaux, onduleur de '+num(k.invW/1000)+' kW, '+num(k.bat)+' kWh de batteries">'+
+   '<path class="wire" d="M110 54H124"/><path class="wire" d="M236 54H250"/><path class="wire" d="M180 96V116"/>'+
+   box(0,14,'Panneaux',num(k.wp/1000,1)+' kWc',k.nPan+' × '+k.panW+' W')+
+   box(126,14,'Onduleur',(k.nInv>1?k.nInv+' × ':'')+num(k.nInv?k.invW/k.nInv/1000:0)+' kW','hybride 48 V')+
+   box(252,14,'Besoin par jour',num(E/1000,1)+' kWh','pointe '+num(Ppeak/1000,1)+' kW')+
+   box(126,118,'Batteries',num(k.bat)+' kWh','autonomie ≈ '+num(au)+' h')+
+   side(54,'Production',num(prod/1000,1)+' kWh/j','pour '+num(S.psh,1)+' h de soleil')+
+   side(306,'Couverture',cov+' %','du besoin journalier')+'</svg>'}
+function lineRow(l,n,edit,stock){const p=l.pid&&P(l.pid);let av='';
+  if(p&&stock){const free=p.stock-reserved(p.id);av=free>=l.qty?'<span class="pill good">En stock</span>':'<span class="pill '+(free>0?'warn':'crit')+'">'+(free>0?num(free)+' disponible'+(free>1?'s':''):'Rupture')+'</span>'}
+  const qty=edit&&!l.service?'<span class="stepper"><button data-a="ln-dec" data-n="'+n+'" aria-label="Diminuer">−</button><output>'+num(l.qty)+'</output><button data-a="ln-inc" data-n="'+n+'" aria-label="Augmenter">+</button></span><span class="sub">× '+money2(l.pu)+'</span>':'<span class="sub">'+(l.service?'Forfait':num(l.qty)+' × '+money2(l.pu))+'</span>';
+  return '<div class="ln"><div class="lbl"><b>'+esc(l.label)+'</b><div class="mini">'+qty+av+'</div></div><div class="amt">'+money(l.qty*l.pu)+'</div></div>'}
+function totHTML(lines,tva){const t=totals(lines,tva);return '<dl class="tot"><dt>Sous-total hors taxes</dt><dd>'+money(t.ht)+'</dd>'+(tva?'<dt>TVA '+num(tva)+' %</dt><dd>'+money(t.tva)+'</dd>':'')+'<dt class="big">Total TTC</dt><dd class="big">'+money(t.ttc)+'</dd></dl>'}
+VIEWS.wizard=()=>{if(!UI.wiz)UI.wiz=newWiz();const w=UI.wiz,c=w.client,S=DB.settings;
+  const steps='<ol class="steps">'+['Client','Appareils','Site','Kit et devis'].map((n,i)=>'<li class="'+(w.step===i+1?'on':w.step>i+1?'done':'')+'"'+(w.step===i+1?' aria-current="step"':'')+'>'+n+'</li>').join('')+'</ol>';
+  let body='';
+  if(w.step===1){const p=w.prospectId&&pro(w.prospectId);
+    body=(p?'<div class="note"><p><b>Visite prévue.</b> '+esc(p.need)+'</p></div>':'')+
+    '<div class="card stack">'+fld('Nom du client','<input id="wz-name" type="text" value="'+esc(c.name)+'" data-i="wz" data-k="name" autocomplete="off" placeholder="Nom ou raison sociale">')+
+    fld('Numéro WhatsApp','<input id="wz-phone" type="tel" value="'+esc(c.phone)+'" data-i="wz" data-k="phone" placeholder="+243 8…">','Le devis sera envoyé à ce numéro.')+
+    '<div class="grid2">'+fld('Commune','<select id="wz-commune" data-i="wz" data-k="commune">'+opt(COMMUNES,c.commune)+'</select>')+fld('Type de site','<select id="wz-site" data-i="wz" data-k="site">'+opt(SITES,c.site)+'</select>')+'</div></div>'}
+  if(w.step===2){
+    body='<p class="lead">Notez chaque appareil vu sur place : quantité, puis heures d’utilisation par jour.</p><div class="list">'+
+    w.apps.map((a,i)=>'<div class="app-row'+(a.qty?' on':'')+'"><div class="app-name"><b>'+esc(a.name)+'</b><span class="sub">'+num(a.w)+' W</span></div>'+
+     '<div class="stepper"><button data-a="app-dec" data-n="'+i+'" aria-label="Retirer : '+esc(a.name)+'"'+(a.qty?'':' disabled')+'>−</button><output>'+a.qty+'</output><button data-a="app-inc" data-n="'+i+'" aria-label="Ajouter : '+esc(a.name)+'">+</button></div>'+
+     '<label class="hours'+(a.qty?'':' off')+'"><input id="app-h-'+i+'" type="number" min="0" max="24" step="0.5" value="'+a.h+'" data-i="app-h" data-n="'+i+'" inputmode="decimal" aria-label="Heures par jour : '+esc(a.name)+'"'+(a.qty?'':' disabled')+'><span>h/j</span></label></div>').join('')+
+    '</div><button class="btn" data-a="app-add">'+icon('plus')+'Ajouter un autre appareil</button>'}
+  if(w.step===3){const o=w.opts;
+    body='<div class="card stack"><div class="fld"><span>Autonomie sur batterie</span><div class="seg" role="group" aria-label="Autonomie sur batterie">'+AUTON.map(a=>'<button class="'+(o.autonomy===a[0]?'on':'')+'" data-a="wo-set" data-k="autonomy" data-val="'+a[0]+'" aria-pressed="'+(o.autonomy===a[0])+'">'+a[1]+'<small>'+a[2]+'</small></button>').join('')+'</div></div>'+
+    '<div class="fld"><span>Emplacement des panneaux</span><div class="seg" role="group" aria-label="Emplacement des panneaux">'+Object.entries(ROOFS).map(([k,v])=>'<button class="'+(o.roof===k?'on':'')+'" data-a="wo-set" data-k="roof" data-val="'+k+'" aria-pressed="'+(o.roof===k)+'">'+v[0]+'</button>').join('')+'</div></div>'+
+    fld('Distance entre les panneaux et l’onduleur, en mètres','<input id="wo-dist" type="number" min="0" max="200" step="1" value="'+o.dist+'" data-i="wo" data-k="dist" inputmode="numeric">')+
+    fld('Observations du technicien','<textarea id="wo-notes" data-i="wo" data-k="notes" placeholder="Accès au toit, tableau électrique, ombrage…">'+esc(o.notes)+'</textarea>')+'</div>'}
+  if(w.step===4){const r=w.res,k=kitSum(w.lines,DB.products);
+    body='<div class="card">'+kitSVG(w.lines,r.E,r.Ppeak)+'</div>'+
+    '<div class="card"><dl class="kv"><dt>Client</dt><dd>'+esc(c.name)+', '+esc(c.site.toLowerCase())+' à '+esc(c.commune)+'</dd><dt>Consommation</dt><dd>'+num(r.E/1000,1)+' kWh par jour, '+num(r.Pinst)+' W installés</dd><dt>Champ solaire</dt><dd>'+num(r.WpNeed/1000,1)+' kWc nécessaires, '+num(k.wp/1000,1)+' kWc proposés</dd><dt>Stockage</dt><dd>'+num(r.batNeed/1000,1)+' kWh nécessaires, '+num(k.bat)+' kWh proposés</dd></dl></div>'+
+    sec('Kit proposé')+'<p class="sub" style="margin:0">Le technicien peut ajuster les quantités. Prix de démonstration, modifiables dans le stock.</p>'+
+    '<div class="lines">'+w.lines.map((l,n)=>lineRow(l,n,true,true)).join('')+'</div>'+
+    '<div class="card">'+totHTML(w.lines,S.tva)+'</div>'+
+    '<div class="note">'+r.notes.map(n=>'<p>'+esc(n)+'</p>').join('')+'</div>'}
+  const s=wizE();
+  const bar='<div class="wizbar">'+(w.step===2||w.step===3?'<div class="wizsum"><span>Énergie par jour<b id="wz-e">'+num(s.E/1000,1)+' kWh</b></span><span>Pointe<b id="wz-p">'+num(s.P/1000,1)+' kW</b></span></div>':'')+
+    (w.err?'<p class="err" role="alert">'+esc(w.err)+'</p>':'')+
+    '<div class="btns fill">'+(w.step>1?'<button class="btn" data-a="wz-back">Retour</button>':'<button class="btn" data-a="wz-cancel">Annuler</button>')+'<button class="btn primary" data-a="wz-next">'+['Relever les appareils','Décrire le site','Calculer le kit','Enregistrer le devis'][w.step-1]+'</button></div></div>';
+  return head('État des lieux')+steps+body+bar};
+INP.wz=el=>{UI.wiz.client[el.dataset.k]=el.value};
+INP.wo=el=>{const k=el.dataset.k;UI.wiz.opts[k]=k==='dist'?Math.min(200,Math.max(0,parseFloat(el.value)||0)):el.value};
+INP['app-h']=el=>{const a=UI.wiz.apps[+el.dataset.n];let v=parseFloat(String(el.value).replace(',','.'));if(isNaN(v))v=0;a.h=Math.min(24,Math.max(0,v));wizSum()};
+ACT['app-inc']=d=>{UI.wiz.apps[+d.n].qty++;UI.wiz.err='';render()};
+ACT['app-dec']=d=>{const a=UI.wiz.apps[+d.n];if(a.qty>0)a.qty--;render()};
+ACT['app-add']=()=>openModal({title:'Autre appareil',okLabel:'Ajouter',
+  body:fld('Nom de l’appareil','<input id="m-aname" type="text" autocomplete="off" placeholder="Exemple : four électrique">')+'<div class="grid2">'+fld('Puissance, en watts','<input id="m-aw" type="number" min="1" step="1" inputmode="numeric">','Lue sur la plaque de l’appareil.')+fld('Heures par jour','<input id="m-ah" type="number" min="0" max="24" step="0.5" value="2" inputmode="decimal">')+'</div>',
+  ok(){const name=$('#m-aname').value.trim(),w=parseFloat($('#m-aw').value),h=parseFloat($('#m-ah').value);
+    if(!name)return mErr('Indiquez le nom de l’appareil.');if(!(w>0))return mErr('Indiquez la puissance en watts.');if(!(h>=0&&h<=24))return mErr('Les heures par jour vont de 0 à 24.');
+    UI.wiz.apps.push({k:'x'+Date.now(),name,w,h,motor:0,qty:1});render()}});
+ACT['wo-set']=d=>{UI.wiz.opts[d.k]=d.k==='autonomy'?parseFloat(d.val):d.val;render()};
+ACT['ln-inc']=d=>{const l=UI.wiz.lines[+d.n];l.qty+=l.pid==='acc-cable'?10:1;relabor(UI.wiz.lines,DB.settings);render()};
+ACT['ln-dec']=d=>{const l=UI.wiz.lines[+d.n],st=l.pid==='acc-cable'?10:1;l.qty=Math.max(l.main?1:0,l.qty-st);relabor(UI.wiz.lines,DB.settings);render()};
+ACT['wz-back']=()=>{UI.wiz.err='';UI.wiz.step--;render(false)};
+ACT['wz-cancel']=()=>{UI.wiz=null;go(isAdmin()?'dash':'day')};
+ACT['wz-next']=()=>{const w=UI.wiz;w.err='';
+  if(w.step===1&&!w.client.name.trim()){w.err='Indiquez le nom du client.';return render()}
+  if(w.step===2&&!w.apps.some(a=>a.qty>0&&a.h>0)){w.err='Ajoutez au moins un appareil avec ses heures d’utilisation.';return render()}
+  if(w.step===3){const r=sizeKit(w.apps,w.opts,DB.settings,DB.products);w.res=r;w.lines=r.lines}
+  if(w.step===4)return saveQuote();
+  w.step++;render(false)};
+function saveQuote(){const w=UI.wiz,S=DB.settings,now=Date.now(),c={name:w.client.name.trim(),phone:w.client.phone.trim(),commune:w.client.commune,site:w.client.site};
+  const tech=isAdmin()?techs()[0].id:UI.user;
+  let p=w.prospectId&&pro(w.prospectId);
+  if(p){Object.assign(p,c)}
+  else{p=Object.assign({id:nid('p'),source:'Terrain',need:w.opts.notes||'Relevé réalisé sur place.',status:'visite',techId:tech,visitAt:now,createdAt:now,notes:''},c);DB.prospects.push(p)}
+  const q={id:nid('q'),num:qnum(++DB.seq.q,now),prospectId:p.id,techId:p.techId||tech,client:c,apps:w.apps.filter(a=>a.qty>0).map(a=>Object.assign({},a)),opts:Object.assign({},w.opts),E:w.res.E,Ppeak:w.res.Ppeak,lines:w.lines.filter(l=>l.qty>0),tva:S.tva,status:'brouillon',createdAt:now,sentAt:null,decidedAt:null};
+  DB.quotes.push(q);logEvent('a établi le devis '+q.num+' pour '+c.name+' : '+money(qt(q).ttc)+' TTC','devis');save();
+  UI.wiz=null;go('quote',q.id);toast('Devis '+q.num+' enregistré')}
+
+/* ================= Devis ================= */
+function kitLine(q){const k=kitSum(q.lines,DB.products);return num(k.wp/1000,1)+' kWc de panneaux, '+num(k.bat)+' kWh de batteries'}
+function quoRow(q){return '<button class="row" data-a="go" data-v="quote" data-id="'+q.id+'"><span class="row-main"><b>'+esc(q.client.name)+'</b><span class="sub">'+q.num+' du '+dshort(q.createdAt)+', '+esc(userName(q.techId))+'</span><span class="sub">'+kitLine(q)+'</span></span><span class="row-end"><span class="amt">'+money(qt(q).ttc)+'</span>'+pill(QST,q.status)+'</span></button>'}
+VIEWS.quotes=()=>{const adm=isAdmin(),f=UI.tab.quo||'tous',all=DB.quotes.filter(q=>adm||q.techId===UI.user);
+  const list=all.filter(q=>f==='tous'||q.status===f).sort((a,b)=>b.createdAt-a.createdAt);
+  return head(adm?'Devis':'Mes devis',adm?'':'<button class="btn primary" data-a="wiz-new">'+icon('plus')+'Nouveau relevé</button>')+
+   chips('quo',[['tous','Tous']].concat(Object.entries(QST).map(([k,v])=>[k,v[0]])),f,k=>k==='tous'?all.length:all.filter(q=>q.status===k).length)+
+   '<div class="list">'+(list.map(quoRow).join('')||empty('Aucun devis ici.'))+'</div>'};
+function waText(q){const S=DB.settings,t=qt(q),k=kitSum(q.lines,DB.products);
+  return ['*'+S.company+'*','Devis '+q.num,'','Bonjour '+q.client.name+',','Suite à l’état des lieux du '+dlong(q.createdAt)+', voici le kit solaire adapté à votre site ('+q.client.site.toLowerCase()+', '+q.client.commune+') :','']
+   .concat(q.lines.filter(l=>l.main).map(l=>'• '+l.qty+' × '+l.label),['• Structure, câblage et protections','• Installation et mise en service','','Besoin couvert : '+num(q.E/1000,1)+' kWh par jour','Autonomie sur batterie : environ '+num(autonomyH(k,q.E,S))+' h','','*Total TTC : '+money(t.ttc)+'*'+(q.tva?' (TVA '+num(q.tva)+' % incluse)':''),'Devis valable '+S.validity+' jours.','',userName(q.techId)+', technicien',S.company]).join('\n')}
+VIEWS.quote=()=>{const q=quo(UI.arg);if(!q)return head('Devis','','quotes')+empty('Devis introuvable.');
+  const ph=normPhone(q.client.phone),txt=waText(q),inst=DB.installs.find(i=>i.quoteId===q.id),openQ=q.status==='brouillon'||q.status==='envoye';
+  const wa=ph?'<a class="btn primary" href="https://wa.me/'+ph+'?text='+encodeURIComponent(txt)+'" target="_blank" rel="noopener" data-a="wa-open" data-id="'+q.id+'">'+icon('send')+(q.status==='brouillon'?'Envoyer sur WhatsApp':'Renvoyer sur WhatsApp')+'</a>':'<button class="btn primary" disabled>Numéro WhatsApp à compléter</button>';
+  let zone='';
+  if(q.status==='brouillon')zone=(UI.waAsk===q.id?'<div class="note warn"><p><b>WhatsApp s’est ouvert avec le message prêt.</b> L’avez-vous envoyé au client ?</p><div class="btns"><button class="btn brand sm" data-a="q-sent" data-id="'+q.id+'">Oui, devis envoyé</button><button class="btn sm" data-a="wa-no">Pas encore</button></div></div>':'')+
+    '<div class="btns fill">'+wa+'<button class="btn" data-a="q-copy" data-id="'+q.id+'">Copier le message</button></div><button class="link" style="align-self:flex-start" data-a="q-sent" data-id="'+q.id+'">Marquer comme envoyé autrement</button>';
+  if(q.status==='envoye')zone='<div class="note"><p><b>Envoyé '+esc(when(q.sentAt))+'.</b> En attente de la réponse du client.</p></div><div class="btns fill"><button class="btn primary" data-a="q-accept" data-id="'+q.id+'">Le client accepte</button><button class="btn" data-a="q-refuse" data-id="'+q.id+'">Le client refuse</button></div><div class="btns">'+wa.replace('btn primary','btn')+'<button class="btn" data-a="q-copy" data-id="'+q.id+'">Copier le message</button></div>';
+  if(q.status==='accepte')zone='<div class="note good"><p><b>Accepté '+esc(dayName(q.decidedAt||q.createdAt))+'.</b> '+(inst?'Chantier '+IST[inst.status][0].toLowerCase()+', '+esc(dayName(inst.date))+', avec '+esc(userName(inst.techId))+'.':'')+'</p>'+(inst?'<div class="btns"><button class="btn sm" data-a="go" data-v="install" data-id="'+inst.id+'">Ouvrir le chantier</button></div>':'')+'</div>';
+  if(q.status==='refuse')zone='<div class="note crit"><p><b>Refusé par le client '+esc(dayName(q.decidedAt||q.createdAt))+'.</b></p></div>';
+  const o=q.opts;
+  return head('Devis '+q.num,pill(QST,q.status),'quotes',esc(q.client.name)+', '+esc(q.client.site.toLowerCase())+' à '+esc(q.client.commune))+
+  zone+
+  '<div class="cols even"><div>'+
+   '<div class="card">'+kitSVG(q.lines,q.E,q.Ppeak)+'</div>'+
+   '<div class="lines">'+q.lines.map((l,n)=>lineRow(l,n,false,openQ)).join('')+'</div>'+
+   '<div class="card">'+totHTML(q.lines,q.tva)+'</div>'+
+  '</div><div>'+
+   sec('Message WhatsApp')+'<pre class="wa-prev" id="wa-prev">'+esc(txt)+'</pre>'+
+   sec('Relevé du technicien')+
+   '<div class="card stack"><dl class="kv"><dt>Technicien</dt><dd>'+esc(userName(q.techId))+'</dd><dt>Relevé</dt><dd>'+dlong(q.createdAt)+'</dd><dt>Téléphone</dt><dd>'+esc(q.client.phone||'Non renseigné')+'</dd><dt>Panneaux</dt><dd>'+ROOFS[o.roof][0]+', à '+num(o.dist)+' m de l’onduleur</dd><dt>Autonomie</dt><dd>'+(AUTON.find(a=>a[0]===o.autonomy)||AUTON[0])[1]+'</dd>'+(o.notes?'<dt>Observations</dt><dd>'+esc(o.notes)+'</dd>':'')+'</dl>'+
+   '<div class="tbl-wrap"><table><thead><tr><th>Appareil</th><th class="n">Qté</th><th class="n">W</th><th class="n">h/j</th></tr></thead><tbody>'+q.apps.map(a=>'<tr><td>'+esc(a.name)+'</td><td class="n">'+a.qty+'</td><td class="n">'+num(a.w)+'</td><td class="n">'+num(a.h,1)+'</td></tr>').join('')+'</tbody></table></div></div>'+
+  '</div></div>'};
+ACT['wa-open']=d=>{const q=quo(d.id);if(q&&q.status==='brouillon'){UI.waAsk=q.id;setTimeout(render,500)}};
+ACT['wa-no']=()=>{UI.waAsk=null;render()};
+ACT['q-copy']=d=>{const t=waText(quo(d.id));try{navigator.clipboard.writeText(t).then(()=>toast('Message copié'),()=>toast('Copie refusée ici. Sélectionnez le texte du message.'))}catch(e){toast('Copie refusée ici. Sélectionnez le texte du message.')}};
+ACT['q-sent']=d=>{const q=quo(d.id),p=pro(q.prospectId);q.status='envoye';q.sentAt=Date.now();UI.waAsk=null;if(p&&['nouveau','visite'].includes(p.status))p.status='devis';
+  logEvent('a envoyé le devis '+q.num+' à '+q.client.name+' sur WhatsApp','devis');save();render();toast('Devis marqué comme envoyé')};
+ACT['q-refuse']=d=>{const q=quo(d.id);openModal({title:'Enregistrer le refus ?',okLabel:'Refus confirmé',danger:1,body:'<p>Devis '+q.num+', '+esc(q.client.name)+'.</p>',
+  ok(){const p=pro(q.prospectId);q.status='refuse';q.decidedAt=Date.now();if(p)p.status='perdu';logEvent('a noté le refus de '+q.client.name+' sur le devis '+q.num,'devis');save();render()}})};
+ACT['q-accept']=d=>{const q=quo(d.id);
+  openModal({title:'Planifier le chantier',okLabel:'Confirmer l’accord',
+   body:'<p>Le client accepte le devis '+q.num+' de '+money(qt(q).ttc)+'. Le matériel est réservé dans le stock. Acompte attendu : '+money(qt(q).ttc*DB.settings.deposit/100)+'.</p><div class="grid2">'+fld('Date d’installation','<input id="m-date" type="date" value="'+iso(Date.now()+3*D)+'">')+fld('Technicien','<select id="m-tech">'+opt(techs().map(t=>[t.id,t.name]),q.techId)+'</select>')+'</div>',
+   ok(){const dv=$('#m-date').value;if(!dv)return mErr('Choisissez la date d’installation.');
+    const p=pro(q.prospectId),i={id:nid('i'),quoteId:q.id,prospectId:q.prospectId,client:q.client,techId:$('#m-tech').value,date:new Date(dv+'T09:00:00').getTime(),status:'planifie',startedAt:null,doneAt:null};
+    q.status='accepte';q.decidedAt=Date.now();if(p)p.status='gagne';DB.installs.push(i);
+    logEvent('a enregistré l’accord de '+q.client.name+' sur le devis '+q.num+', chantier planifié '+dayName(i.date),'devis');save();go('install',i.id);toast('Chantier planifié')}})};
+/* ================= Finances : paiements, dépenses, marges, export ================= */
+const FM=new Intl.DateTimeFormat('fr-FR',{month:'long',year:'numeric'});
+function dueText(i){const f=fin(i),S=DB.settings,first=f.st[1]==='warn';
+  return ['Bonjour '+i.client.name+',','',first?'Pour confirmer votre installation prévue '+dayName(i.date)+', nous attendons l’acompte de '+money(f.dep-f.paid)+' sur le devis '+f.q.num+' ('+money(f.t.ttc)+' TTC).':'Sauf erreur de notre part, il reste '+money(f.rest)+' à régler sur le devis '+f.q.num+' ('+money(f.t.ttc)+' TTC'+(f.paid>=1?', dont '+money(f.paid)+' déjà reçus':'')+').','Merci de nous indiquer quand vous pourrez effectuer ce règlement.','',S.company].join('\n')}
+function payRow(y,withClient){const q=quo(y.quoteId),what=esc(y.kind)+', '+esc(y.method.toLowerCase());
+  return '<div class="row"><span class="row-main"><b>'+(withClient&&q?esc(q.client.name):what)+'</b>'+(withClient?'<span class="sub">'+what+'</span>':'')+'<span class="sub">'+dlong(y.at)+', saisi par '+esc(userName(y.by))+(y.ref?', réf. '+esc(y.ref):'')+'</span></span><span class="row-end"><span class="amt" style="color:var(--good)">+'+money(y.amount)+'</span></span></div>'}
+function expRow(e,withSite){const i=e.installId&&ins(e.installId);return '<div class="row"><span class="row-main"><b>'+esc(e.label)+'</b><span class="sub">'+esc(e.cat)+(withSite?', '+esc(i?i.client.name:'frais généraux'):'')+'</span><span class="sub">'+dshort(e.at)+', '+esc(userName(e.by))+'</span></span><span class="row-end"><span class="amt">−'+money(e.amount)+'</span></span></div>'}
+function payHTML(i){const f=fin(i),ph=normPhone(i.client.phone),pays=DB.payments.filter(y=>y.quoteId===f.q.id),pct=Math.min(100,Math.round(100*f.paid/f.t.ttc));
+  const wa=ph?'<a class="btn" href="https://wa.me/'+ph+'?text='+encodeURIComponent(dueText(i))+'" target="_blank" rel="noopener">'+icon('send')+'Relancer sur WhatsApp</a>':'';
+  return sec('Paiements',null,'<span class="pill '+f.st[1]+'" style="margin-left:auto">'+f.st[0]+'</span>')+
+  '<div class="card stack"><div class="bar"><u style="width:'+pct+'%"></u></div><dl class="tot"><dt>Total TTC</dt><dd>'+money(f.t.ttc)+'</dd><dt>Encaissé</dt><dd>'+money(f.paid)+'</dd><dt class="big">Reste à payer</dt><dd class="big">'+money(f.rest)+'</dd></dl>'+
+  (f.rest>=1?'<div class="btns fill"><button class="btn primary" data-a="pay-new" data-id="'+i.id+'">Encaisser un paiement</button>'+wa+'</div>':'')+'</div>'+
+  (pays.length?'<div class="list">'+pays.map(y=>payRow(y)).join('')+'</div>':'')}
+function expHTML(i){const l=DB.expenses.filter(e=>e.installId===i.id);return sec('Dépenses du chantier',l.length)+'<div class="list">'+(l.map(e=>expRow(e)).join('')||empty('Aucune dépense notée sur ce chantier.'))+'</div><div class="btns"><button class="btn" data-a="exp-new" data-id="'+i.id+'">'+icon('plus')+'Ajouter une dépense</button></div>'}
+function profitHTML(i){const f=fin(i);return sec('Rentabilité')+'<div class="card"><dl class="tot"><dt>Vendu hors taxes</dt><dd>'+money(f.t.ht)+'</dd><dt>Coût d’achat du matériel</dt><dd>−'+money(f.mat)+'</dd><dt>Dépenses du chantier</dt><dd>−'+money(f.ex)+'</dd><dt class="big">Marge</dt><dd class="big"'+(f.margin<0?' style="color:var(--crit)"':'')+'>'+money(f.margin)+'</dd></dl><p class="sub" style="margin:10px 0 0">'+num(f.pct)+' % du prix hors taxes. Visible par l’administrateur seulement.</p></div>'}
+function finRow(f){const pct=Math.min(100,Math.round(100*f.paid/f.t.ttc));return '<button class="row sv-'+f.st[1]+'" data-a="go" data-v="install" data-id="'+f.i.id+'"><span class="row-main"><b>'+esc(f.i.client.name)+'</b><span class="sub">'+f.q.num+', '+money(f.paid)+' encaissés sur '+money(f.t.ttc)+'</span><span class="bar"><u style="width:'+pct+'%"></u></span></span><span class="row-end"><span class="amt">'+money(f.rest)+'</span><span class="pill '+f.st[1]+'">'+f.st[0]+'</span></span></button>'}
+VIEWS.finance=()=>{const now=Date.now(),tab=UI.tab.fin||'enc',in30=x=>now-x.at<30*D,sum=(l,k)=>l.reduce((s,x)=>s+k(x),0);
+  const fins=DB.installs.map(i=>Object.assign({i},fin(i)));
+  const p30=DB.payments.filter(in30),enc=sum(p30,y=>y.amount),dep=sum(DB.expenses.filter(in30),e=>e.amount);
+  const due=sum(fins,f=>f.rest),late=fins.filter(f=>f.st[1]==='crit').length,ht=sum(fins,f=>f.t.ht),mg=sum(fins,f=>f.margin);
+  let body='';
+  if(tab==='enc'){const ord={crit:0,warn:1,info:2,good:3};
+    body='<div class="list">'+(fins.slice().sort((a,b)=>ord[a.st[1]]-ord[b.st[1]]||b.rest-a.rest).map(finRow).join('')||empty('Aucune affaire signée pour l’instant.'))+'</div>'+
+     sec('Derniers paiements',DB.payments.length)+'<div class="list">'+(DB.payments.slice(0,10).map(y=>payRow(y,true)).join('')||empty('Aucun paiement enregistré.'))+'</div>'}
+  if(tab==='dep'){const cats=EXP_CATS.map(c=>[c,sum(DB.expenses.filter(e=>e.cat===c&&in30(e)),e=>e.amount)]),mx=Math.max(1,...cats.map(c=>c[1]));
+    body='<div class="btns"><button class="btn primary" data-a="exp-new">'+icon('plus')+'Ajouter une dépense</button></div>'+
+     sec('Par catégorie, sur 30 jours')+'<div class="card funnel">'+cats.map(c=>'<div class="fn wide"><span>'+c[0]+'</span><i><u style="width:'+Math.round(100*c[1]/mx)+'%'+(c[1]?'':';min-width:0')+'"></u></i><b>'+money(c[1])+'</b></div>').join('')+'</div>'+
+     sec('Toutes les dépenses',DB.expenses.length)+'<div class="list">'+(DB.expenses.map(e=>expRow(e,true)).join('')||empty('Aucune dépense enregistrée.'))+'</div>'}
+  if(tab==='mar'){
+    const tr=(name,l)=>{const h=sum(l,f=>f.t.ht),m=sum(l,f=>f.margin);return '<tr><td><b>'+esc(name)+'</b></td><td class="n"><b>'+money(m)+'</b></td><td class="n">'+num(h?100*m/h:0)+' %</td><td class="n">'+l.length+'</td><td class="n">'+money(h)+'</td></tr>'};
+    const th='<th class="n">Marge</th><th class="n">Taux</th><th class="n">Chantiers</th><th class="n">Vendu HT</th>';
+    const months={};fins.forEach(f=>{const d=new Date(f.q.decidedAt||f.q.createdAt),k=d.getFullYear()*100+d.getMonth();(months[k]=months[k]||{label:cap(FM.format(d)),l:[]}).l.push(f)});
+    body=sec('Par chantier',fins.length)+'<div class="tbl-wrap"><table><thead><tr><th>Chantier</th><th class="n">Marge</th><th class="n">Taux</th><th class="n">Vendu HT</th><th class="n">Matériel</th><th class="n">Dépenses</th></tr></thead><tbody>'+
+      fins.map(f=>'<tr><td><button class="link" data-a="go" data-v="install" data-id="'+f.i.id+'">'+esc(f.i.client.name)+'</button></td><td class="n"><b>'+money(f.margin)+'</b></td><td class="n">'+num(f.pct)+' %</td><td class="n">'+money(f.t.ht)+'</td><td class="n">'+money(f.mat)+'</td><td class="n">'+money(f.ex)+'</td></tr>').join('')+
+      '<tr><td><b>Total</b></td><td class="n"><b>'+money(mg)+'</b></td><td class="n"><b>'+num(ht?100*mg/ht:0)+' %</b></td><td class="n"><b>'+money(ht)+'</b></td><td class="n"><b>'+money(sum(fins,f=>f.mat))+'</b></td><td class="n"><b>'+money(sum(fins,f=>f.ex))+'</b></td></tr></tbody></table></div>'+
+     sec('Par technicien')+'<div class="tbl-wrap"><table><thead><tr><th>Technicien</th>'+th+'</tr></thead><tbody>'+techs().map(u=>tr(u.name,fins.filter(f=>f.i.techId===u.id))).join('')+'</tbody></table></div>'+
+     sec('Par mois')+'<div class="tbl-wrap"><table><thead><tr><th>Mois de l’accord</th>'+th+'</tr></thead><tbody>'+Object.keys(months).sort((a,b)=>b-a).map(k=>tr(months[k].label,months[k].l)).join('')+'</tbody></table></div>'+
+     '<p class="sub" style="margin:0">Marge : prix de vente hors taxes, moins le coût d’achat du matériel et les dépenses du chantier. Les frais généraux ne sont pas répartis sur les chantiers. Les coûts d’achat se règlent dans le stock.</p>'}
+  return head('Finances','<button class="btn" data-a="fin-export">Exporter</button>','','Suivi de l’argent de l’entreprise. Il ne remplace ni la facture normalisée ni la comptabilité.')+
+  '<div class="kpis four">'+
+   '<div class="kpi"><span>Encaissé sur 30 jours</span><b>'+money(enc)+'</b><small>'+p30.length+' paiement'+(p30.length>1?'s':'')+'</small></div>'+
+   '<div class="kpi'+(late?' alert':'')+'"><span>Reste à encaisser</span><b>'+money(due)+'</b><small>'+(late?late+' solde'+(late>1?'s':'')+' en retard':'aucun solde en retard')+'</small></div>'+
+   '<div class="kpi"><span>Dépenses sur 30 jours</span><b>'+money(dep)+'</b><small>chantiers et frais généraux</small></div>'+
+   '<div class="kpi"><span>Marge des affaires signées</span><b>'+money(mg)+'</b><small>'+num(ht?100*mg/ht:0)+' % du hors taxes</small></div>'+
+  '</div>'+chips('fin',[['enc','Encaissements'],['dep','Dépenses'],['mar','Marges']],tab)+body};
+ACT['pay-new']=d=>{const i=ins(d.id),f=fin(i),sug=Math.round(i.status!=='termine'&&f.paid<f.dep-1?f.dep-f.paid:f.rest);
+  openModal({title:'Encaisser un paiement',okLabel:'Enregistrer le paiement',
+   body:'<p>'+esc(i.client.name)+', devis '+f.q.num+'. Reste à payer : '+money(f.rest)+'.</p><div class="grid2">'+fld('Montant reçu, en dollars','<input id="m-amount" type="number" min="1" step="1" value="'+sug+'" inputmode="decimal">')+fld('Mode de paiement','<select id="m-method">'+opt(PAY_METHODS,'Mobile Money')+'</select>')+'</div>'+fld('Référence','<input id="m-ref" type="text" autocomplete="off" placeholder="Numéro de transaction ou de reçu">','Facultatif.'),
+   ok(){const a=parseFloat(String($('#m-amount').value).replace(',','.')),method=$('#m-method').value;
+    if(!(a>0))return mErr('Indiquez le montant reçu.');if(a>f.rest+0.5)return mErr('Le montant dépasse le reste à payer, '+money(f.rest)+'.');
+    DB.payments.unshift({id:nid('y'),quoteId:f.q.id,amount:a,method,kind:a>=f.rest-0.5?'Solde':f.paid<1?'Acompte':'Tranche',ref:$('#m-ref').value.trim(),at:Date.now(),by:UI.user});
+    logEvent('a encaissé '+money(a)+' de '+i.client.name+' ('+method+')','finance');save();render();toast('Paiement de '+money(a)+' enregistré')}})};
+ACT['exp-new']=d=>{const fixed=d.id?ins(d.id):null,sites=[['','Frais généraux']].concat(DB.installs.map(i=>[i.id,i.client.name]));
+  openModal({title:'Ajouter une dépense',okLabel:'Enregistrer la dépense',
+   body:fld('Libellé','<input id="m-label" type="text" autocomplete="off" placeholder="Exemple : transport du matériel">')+'<div class="grid2">'+fld('Catégorie','<select id="m-cat">'+opt(EXP_CATS,'Transport')+'</select>')+fld('Montant, en dollars','<input id="m-amount" type="number" min="1" step="1" inputmode="decimal">')+'</div>'+(fixed?'<p class="sub">Chantier : '+esc(fixed.client.name)+'</p>':fld('Chantier concerné','<select id="m-site">'+opt(sites,'')+'</select>')),
+   ok(){const label=$('#m-label').value.trim(),a=parseFloat(String($('#m-amount').value).replace(',','.'));
+    if(!label)return mErr('Indiquez à quoi correspond la dépense.');if(!(a>0))return mErr('Indiquez le montant.');
+    DB.expenses.unshift({id:nid('e'),installId:fixed?fixed.id:($('#m-site').value||null),cat:$('#m-cat').value,label,amount:a,at:Date.now(),by:UI.user});
+    logEvent('a enregistré une dépense de '+money(a)+' : '+label,'finance');save();render();toast('Dépense enregistrée')}})};
+
+/* ---------- export pour le comptable ---------- */
+let DL=null;try{if(window.claude&&window.claude.use)window.claude.use('downloads').then(x=>{DL=x},()=>{})}catch(e){}
+const csvN=n=>(Math.round(n*100)/100).toFixed(2).replace('.',',');
+const csvD=ts=>{const d=new Date(ts),p=n=>String(n).padStart(2,'0');return p(d.getDate())+'/'+p(d.getMonth()+1)+'/'+d.getFullYear()};
+function exportRows(kind){
+  if(kind==='ventes')return [['Date de l’accord','Devis','Client','Commune','Technicien','Hors taxes','TVA','TTC','Encaissé','Reste à payer','État du chantier']].concat(DB.installs.map(i=>{const f=fin(i);return [csvD(f.q.decidedAt||f.q.createdAt),f.q.num,i.client.name,i.client.commune,userName(i.techId),csvN(f.t.ht),csvN(f.t.tva),csvN(f.t.ttc),csvN(f.paid),csvN(f.rest),IST[i.status][0]]}));
+  if(kind==='encaissements')return [['Date','Devis','Client','Nature','Mode','Référence','Montant','Saisi par']].concat(DB.payments.map(y=>{const q=quo(y.quoteId);return [csvD(y.at),q?q.num:'',q?q.client.name:'',y.kind,y.method,y.ref,csvN(y.amount),userName(y.by)]}));
+  return [['Date','Catégorie','Libellé','Chantier','Montant','Saisi par']].concat(DB.expenses.map(e=>{const i=e.installId&&ins(e.installId);return [csvD(e.at),e.cat,e.label,i?i.client.name:'Frais généraux',csvN(e.amount),userName(e.by)]}))}
+function csvText(rows){return '﻿'+rows.map(r=>r.map(c=>{const s=String(c==null?'':c);return /[;"\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}).join(';')).join('\r\n')}
+ACT['fin-export']=()=>openModal({title:'Exporter pour le comptable',body:'<p>Trois tableaux au format CSV, lisibles dans Excel. Montants en dollars.</p>'+[['ventes','Ventes','Devis acceptés, encaissé et reste à payer'],['encaissements','Encaissements','Chaque paiement reçu'],['depenses','Dépenses','Chaque dépense enregistrée']].map(x=>'<div class="row" style="flex-wrap:wrap;padding:0"><span class="row-main"><b>'+x[1]+'</b><span class="sub">'+x[2]+'</span></span><span class="btns"><button class="btn sm" data-a="fin-dl" data-k="'+x[0]+'">Télécharger</button><button class="btn sm quiet" data-a="fin-copy" data-k="'+x[0]+'">Copier</button></span></div>').join('')});
+ACT['fin-dl']=d=>{const name='solardesk-'+d.k+'-'+iso(Date.now())+'.csv',text=csvText(exportRows(d.k));
+  if(DL){DL.save({filename:name,data:text}).then(()=>toast('Fichier '+name+' enregistré'),e=>toast(e&&e.code==='declined'?'Téléchargement annulé':'Téléchargement impossible ici. Utilisez Copier.'));return}
+  try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8'}));a.download=name;document.body.appendChild(a);a.click();a.remove();toast('Téléchargement lancé. S’il ne démarre pas, utilisez Copier.')}catch(e){toast('Téléchargement impossible ici. Utilisez Copier.')}};
+ACT['fin-copy']=d=>{const t=exportRows(d.k).map(r=>r.join('\t')).join('\n');try{navigator.clipboard.writeText(t).then(()=>toast('Tableau copié. Collez-le dans Excel.'),()=>toast('Copie refusée dans cette fenêtre.'))}catch(e){toast('Copie refusée dans cette fenêtre.')}};
+/* ================= Présence : pointage par scan du visage ================= */
+const FACE_MIN=0.55;
+function faces(){return DB.faces||(DB.faces={})}
+function attend(){return DB.attend||(DB.attend=[])}
+function todayOf(uid){const d0=new Date();d0.setHours(0,0,0,0);return attend().filter(a=>a.userId===uid&&a.at>=d0.getTime()).sort((a,b)=>a.at-b.at)}
+function presState(uid){const l=todayOf(uid),last=l[l.length-1];return !last?['Absent','mute']:last.type==='Arrivée'?['Présent depuis '+F2.format(last.at),'good']:['Parti à '+F2.format(last.at),'info']}
+function isHere(uid){const l=todayOf(uid);return !!(l.length&&l[l.length-1].type==='Arrivée')}
+function doPoint(uid,how){const l=todayOf(uid),last=l[l.length-1],at=Date.now();
+  if(last&&at-last.at<60000)return {ok:0,text:userName(uid)+' vient déjà de pointer.'};
+  const type=isHere(uid)?'Départ':'Arrivée';
+  attend().push({id:nid('a'),userId:uid,type,at,how,by:UI.user});
+  logEvent('a pointé '+(type==='Arrivée'?'l’arrivée':'le départ')+' de '+userName(uid)+' ('+how+')','presence');save();
+  return {ok:1,text:'✓ '+userName(uid)+' : '+(type==='Arrivée'?'arrivée':'départ')+' à '+F2.format(at)+'.'}}
+
+/* ---------- moteur de reconnaissance (scan en direct) ---------- */
+let FACEM=null;
+const FACE_LIB='https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.12';
+function loadLib(){return window.faceapi?Promise.resolve():new Promise((ok,ko)=>{const s=document.createElement('script');s.src=FACE_LIB+'/dist/face-api.js';s.onload=()=>ok();s.onerror=()=>ko(new Error('lib'));document.head.appendChild(s)})}
+function loadFace(){if(FACEM)return FACEM;const u=FACE_LIB+'/model';
+  return FACEM=loadLib().then(()=>Promise.all([faceapi.nets.tinyFaceDetector.loadFromUri(u),faceapi.nets.faceLandmark68Net.loadFromUri(u),faceapi.nets.faceRecognitionNet.loadFromUri(u)]))}
+function matchFace(desc,skip,th,mg){const per={},f=faces();
+  Object.keys(f).forEach(uid=>{if(uid===skip||!f[uid].d)return;f[uid].d.forEach(x=>{let s=0;for(let i=0;i<x.length;i++){const k=x[i]-desc[i];s+=k*k}const k=Math.sqrt(s);if(per[uid]==null||k<per[uid])per[uid]=k})});
+  const e=Object.entries(per).sort((a,b)=>a[1]-b[1]);
+  if(!e.length)return null;
+  const uid=e[0][0],d=e[0][1];
+  if(d>=th)return {fail:1,d};
+  if(mg&&e[1]&&e[1][1]-d<mg)return {fail:2,d};
+  return {uid,d}}
+async function grab(v,n,gap){const ds=[];
+  for(let i=0;i<n;i++){
+    const r=await faceapi.detectSingleFace(v,new faceapi.TinyFaceDetectorOptions({inputSize:416,scoreThreshold:0.4})).withFaceLandmarks().withFaceDescriptor();
+    if(r&&r.detection.box.width>v.videoWidth*0.22)ds.push(Array.from(r.descriptor));
+    await new Promise(z=>setTimeout(z,gap))}
+  if(ds.length<2)return null;
+  return ds[0].map((_,i)=>ds.reduce((a,d)=>a+d[i],0)/ds.length)}
+function snap(v){const s=Math.min(v.videoWidth,v.videoHeight),c=document.createElement('canvas');c.width=c.height=72;c.getContext('2d').drawImage(v,(v.videoWidth-s)/2,(v.videoHeight-s)/2,s,s,0,0,72,72);return c.toDataURL('image/jpeg',.7)}
+async function camModal(title,run,fallbackId){
+  const wrap=document.createElement('div');wrap.className='cam';
+  wrap.innerHTML='<b class="cam-t"></b><div class="cam-box"><video playsinline autoplay muted></video><canvas></canvas><div class="cam-ln"></div><div class="cam-bg">Démarrage…</div></div><p class="cam-st" role="status">Chargement de la reconnaissance faciale…</p><div class="btns"><button class="btn primary" data-k="go" disabled>Scanner</button><button class="btn" data-k="alt" hidden>Utiliser une photo</button><button class="btn" data-k="x">Fermer</button></div>';
+  wrap.querySelector('.cam-t').textContent=title;
+  const v=wrap.querySelector('video'),cv=wrap.querySelector('canvas'),ln=wrap.querySelector('.cam-ln'),bg=wrap.querySelector('.cam-bg'),box=wrap.querySelector('.cam-box'),st=wrap.querySelector('.cam-st'),go=wrap.querySelector('[data-k=go]'),alt=wrap.querySelector('[data-k=alt]');
+  let stream,live=true,busy=false;
+  const close=()=>{live=false;if(stream)stream.getTracks().forEach(t=>t.stop());wrap.remove();render()};
+  wrap.querySelector('[data-k=x]').onclick=close;
+  alt.onclick=()=>{close();const f=document.getElementById(fallbackId);if(f)f.click()};
+  document.body.appendChild(wrap);
+  const loop=async()=>{if(!live)return;
+    if(!busy&&v.videoWidth){try{
+      const r=await faceapi.detectSingleFace(v,new faceapi.TinyFaceDetectorOptions({inputSize:224,scoreThreshold:0.5}));
+      if(!live)return;
+      cv.width=v.videoWidth;cv.height=v.videoHeight;const c=cv.getContext('2d');c.clearRect(0,0,cv.width,cv.height);
+      if(r){const b=r.box;c.strokeStyle='#34C759';c.lineWidth=Math.max(3,cv.width/120);c.strokeRect(b.x,b.y,b.width,b.height)}
+      bg.textContent=r?'● Visage détecté':'Recherche du visage…'}catch(e){}}
+    setTimeout(loop,250)};
+  try{
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('cam');
+    await loadFace();
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'}});
+    if(!live){stream.getTracks().forEach(t=>t.stop());return}
+    v.srcObject=stream;await v.play();
+    st.textContent='Placez le visage face à la caméra, avec une bonne lumière.';go.disabled=false;loop();
+  }catch(e){FACEM=null;box.hidden=true;go.hidden=true;alt.hidden=!fallbackId;
+    st.textContent='Le scan en direct ne peut pas démarrer ici. Il demande une connexion internet, l’autorisation de la caméra et une page en https ; l’aperçu dans Claude bloque la caméra. Vous pouvez utiliser une photo à la place.';return}
+  go.onclick=async()=>{go.disabled=true;busy=true;ln.style.display='block';bg.textContent='Analyse du visage en cours…';st.textContent='Analyse en cours, regardez la caméra sans bouger…';
+    const wait=new Promise(z=>setTimeout(z,1100));let out='',good=false;
+    try{const r=await grab(v,5,100);
+      if(!r)out='Visage non détecté clairement. Rapprochez-vous, regardez la caméra, avec une bonne lumière.';
+      else{const m=await run(r,close,v);good=!m||/^(✓|Capture)/.test(m);if(m)out=m}
+    }catch(e){out='Erreur d’analyse. Réessayez.'}
+    await wait;ln.style.display='none';busy=false;if(!live)return;if(out)st.textContent=out;
+    box.style.boxShadow='0 0 0 5px '+(good?'#34C759':'#FF3B30');setTimeout(()=>{box.style.boxShadow='none'},1300);
+    go.disabled=false}}
+function enroll(u){const got=[];let th='';
+  camModal('Enregistrer le visage de '+u.name,async(d,close,v)=>{
+    const m=matchFace(d,u.id,0.45,0);
+    if(m&&m.uid){got.length=0;return 'Ce visage ressemble déjà à celui de '+userName(m.uid)+'. Annulé.'}
+    got.push(d.map(x=>+x.toFixed(4)));if(!th)th=snap(v);
+    if(got.length<3)return 'Capture '+got.length+'/3 faite. Tournez légèrement la tête, puis scannez à nouveau.';
+    faces()[u.id]=Object.assign(faces()[u.id]||{},{d:got,thumb:th});logEvent('a enregistré le visage de '+u.name,'presence');save();close();toast('Visage de '+u.name+' enregistré')},'pt-enrol-'+u.id)}
+function scanPointage(){
+  camModal('Pointage par visage',async d=>{
+    const m=matchFace(d,null,0.55,0.04);
+    if(!m)return 'Aucun visage enregistré par scan.';
+    if(m.fail===1)return 'Visage non reconnu (écart '+m.d.toFixed(2)+'). Réessayez, ou pointez à la main.';
+    if(m.fail===2)return 'Résultat incertain. Réessayez en vous plaçant bien face à la caméra.';
+    return doPoint(m.uid,'visage').text},'pt-scan-file')}
+ACT['pt-live']=()=>scanPointage();
+ACT['pt-enrol-live']=d=>{const u=DB.users.find(x=>x.id===d.id);if(u)enroll(u)};
+ACT['pt-hand']=d=>{const r=doPoint(d.id,'à la main');render();toast(r.text)};
+ACT['pt-undo']=d=>{const l=todayOf(d.id),last=l[l.length-1];if(!last)return;openModal({title:'Annuler le dernier pointage ?',okLabel:'Annuler le pointage',danger:1,body:'<p>'+esc(userName(d.id))+' : '+last.type.toLowerCase()+' à '+F2.format(last.at)+'.</p>',ok(){DB.attend=attend().filter(a=>a.id!==last.id);save();render()}})};
+
+/* ---------- secours : comparaison d'une photo (quand la caméra en direct est bloquée) ---------- */
+function faceSig(file){return new Promise((res,rej)=>{const img=new Image();
+  img.onload=()=>{try{const s=Math.min(img.width,img.height),sx=(img.width-s)/2,sy=(img.height-s)/2,c=document.createElement('canvas');c.width=c.height=24;
+    const x=c.getContext('2d');x.drawImage(img,sx,sy,s,s,0,0,24,24);const d=x.getImageData(0,0,24,24).data,v=[];
+    for(let i=0;i<d.length;i+=4)v.push(.3*d[i]+.59*d[i+1]+.11*d[i+2]);
+    const m=v.reduce((a,b)=>a+b,0)/v.length,sd=Math.sqrt(v.reduce((a,b)=>a+(b-m)*(b-m),0)/v.length)||1;
+    const t=document.createElement('canvas');t.width=t.height=72;t.getContext('2d').drawImage(img,sx,sy,s,s,0,0,72,72);
+    URL.revokeObjectURL(img.src);res({sig:v.map(a=>Math.round((a-m)/sd*100)/100),thumb:t.toDataURL('image/jpeg',.7)})}catch(e){rej(e)}};
+  img.onerror=()=>rej(new Error('image'));img.src=URL.createObjectURL(file)})}
+function faceSim(a,b){let s=0;for(let i=0;i<a.length;i++)s+=a[i]*b[i];return s/a.length}
+CHG['pt-enrol']=el=>{const file=el.files&&el.files[0],u=DB.users.find(x=>x.id===el.dataset.id);el.value='';if(!file||!u)return;
+  faceSig(file).then(r=>{faces()[u.id]=Object.assign(faces()[u.id]||{},{sig:r.sig,thumb:r.thumb});logEvent('a enregistré la photo de '+u.name,'presence');save();render();toast('Photo de '+u.name+' enregistrée')},()=>toast('Photo illisible. Reprenez la photo.'))};
+CHG['pt-scan']=el=>{const file=el.files&&el.files[0];el.value='';if(!file)return;
+  faceSig(file).then(r=>{const f=faces();let best=null,sc=-1;Object.keys(f).forEach(id=>{if(!f[id].sig)return;const s=faceSim(r.sig,f[id].sig);if(s>sc){sc=s;best=id}});
+    if(!best||sc<FACE_MIN)return openModal({title:'Visage non reconnu',body:'<p>Aucune photo enregistrée ne correspond'+(best?' (meilleure ressemblance : '+Math.max(0,Math.round(sc*100))+' %)':'')+'.</p><p>Reprenez la photo de face, avec le même cadrage, ou pointez à la main.</p>'});
+    const p=doPoint(best,'photo');render();openModal({title:p.ok?userName(best)+' reconnu':'Pointage non enregistré',body:'<p><b>'+esc(p.text)+'</b></p><p>Ressemblance avec la photo enregistrée : '+Math.round(sc*100)+' %.</p>'})},()=>toast('Photo illisible. Reprenez la photo.'))};
+ACT['pt-del']=d=>{const u=DB.users.find(x=>x.id===d.id);openModal({title:'Effacer le visage ?',okLabel:'Effacer',danger:1,body:'<p>Le visage enregistré de '+esc(u.name)+' sera effacé.</p>',ok(){delete faces()[u.id];save();render()}})};
+const fileIn=(id,act,uid)=>'<input class="sr" id="'+id+'" type="file" accept="image/*" capture="user" data-c="'+act+'"'+(uid?' data-id="'+uid+'"':'')+' tabindex="-1" aria-hidden="true">';
+
+VIEWS.presence=()=>{const ts=techs(),f=faces(),here=ts.filter(u=>isHere(u.id)).length,enr=ts.filter(u=>f[u.id]).length;
+  const d0=new Date();d0.setHours(0,0,0,0);const log=attend().filter(a=>a.at>=d0.getTime()).sort((a,b)=>b.at-a.at);
+  return head('Présence','','','Pointage par scan du visage, ou à la main.')+
+  '<div class="kpis" style="grid-template-columns:1fr 1fr"><div class="kpi"><span>Présents aujourd’hui</span><b>'+here+' sur '+ts.length+'</b><small>'+log.length+' pointage'+(log.length>1?'s':'')+'</small></div><div class="kpi"><span>Visages enregistrés</span><b>'+enr+' sur '+ts.length+'</b><small>'+(enr<ts.length?'à compléter':'tous les techniciens')+'</small></div></div>'+
+  '<div class="btns fill"><button class="btn primary" data-a="pt-live">'+icon('face')+'Pointer par visage</button></div>'+fileIn('pt-scan-file','pt-scan')+
+  sec('Techniciens',ts.length)+
+  '<div class="list">'+ts.map(u=>{const s=presState(u.id),fu=f[u.id],h=isHere(u.id);
+    return '<div class="row" style="flex-wrap:wrap">'+(fu&&fu.thumb?'<img class="ava" src="'+fu.thumb+'" alt="">':'<span class="ava"></span>')+'<span class="row-main"><b>'+esc(u.name)+'</b><span class="sub">'+(fu?(fu.d?'Visage enregistré par scan':'Photo enregistrée'):'Visage non enregistré')+'</span></span><span class="row-end"><span class="pill '+s[1]+'">'+s[0]+'</span></span>'+
+    '<span class="btns" style="flex-basis:100%"><button class="btn sm'+(h?'':' brand')+'" data-a="pt-hand" data-id="'+u.id+'">'+(h?'Départ':'Arrivée')+'</button><button class="btn sm" data-a="pt-enrol-live" data-id="'+u.id+'">'+(fu?'Refaire le visage':'Enregistrer le visage')+'</button>'+(fu?'<button class="btn sm quiet" data-a="pt-del" data-id="'+u.id+'">Effacer</button>':'')+(todayOf(u.id).length?'<button class="btn sm quiet" data-a="pt-undo" data-id="'+u.id+'">Annuler le dernier pointage</button>':'')+'</span>'+fileIn('pt-enrol-'+u.id,'pt-enrol',u.id)+'</div>'}).join('')+'</div>'+
+  sec('Pointages du jour',log.length)+
+  '<div class="list">'+(log.map(a=>'<div class="row"><span class="row-main"><b>'+esc(userName(a.userId))+'</b><span class="sub">'+a.type+', '+esc(a.how||'visage')+'</span></span><span class="row-end"><span class="amt">'+F2.format(a.at)+'</span></span></div>').join('')||empty('Aucun pointage aujourd’hui.'))+'</div>'+
+  '<p class="sub" style="margin:0">Le scan compare le visage filmé aux visages enregistrés. Les empreintes des visages restent sur cet appareil. En service réel, prévoir l’accord écrit de chaque employé.</p>'};
+/* ================= Chantiers ================= */
+function insRow(i){const q=quo(i.quoteId);return '<button class="row" data-a="go" data-v="install" data-id="'+i.id+'"><span class="row-main"><b>'+esc(i.client.name)+'</b><span class="sub">'+esc(i.client.commune)+', '+esc(dayName(i.date))+', '+esc(userName(i.techId))+'</span>'+(q?'<span class="sub">'+kitLine(q)+'</span>':'')+'</span><span class="row-end">'+pill(IST,i.status)+'</span></button>'}
+VIEWS.installs=()=>{const adm=isAdmin(),f=UI.tab.ins||'tous',all=DB.installs.filter(i=>adm||i.techId===UI.user);
+  const order={encours:0,planifie:1,termine:2},list=all.filter(i=>f==='tous'||i.status===f).sort((a,b)=>order[a.status]-order[b.status]||b.date-a.date);
+  return head(adm?'Chantiers':'Mes chantiers')+
+   chips('ins',[['tous','Tous']].concat(Object.entries(IST).map(([k,v])=>[k,v[0]])),f,k=>k==='tous'?all.length:all.filter(i=>i.status===k).length)+
+   '<div class="list">'+(list.map(insRow).join('')||empty('Aucun chantier ici.'))+'</div>'};
+VIEWS.install=()=>{const i=ins(UI.arg);if(!i)return head('Chantier','','installs')+empty('Chantier introuvable.');
+  const q=quo(i.quoteId),adm=isAdmin(),wars=DB.warranties.filter(w=>w.installId===i.id),mat=q.lines.filter(l=>l.pid);
+  let zone='';
+  if(i.status==='planifie')zone='<div class="note"><p><b>Planifié '+esc(dayName(i.date))+'.</b> Le matériel est réservé. Il sort du stock au démarrage.</p></div><div class="btns fill"><button class="btn primary" data-a="i-start" data-id="'+i.id+'">Démarrer le chantier</button>'+(adm?'<button class="btn" data-a="i-plan" data-id="'+i.id+'">Replanifier</button>':'')+'</div>';
+  if(i.status==='encours')zone='<div class="note warn"><p><b>En cours depuis '+esc(dayName(i.startedAt))+'.</b> Matériel sorti du stock.</p></div><div class="btns fill"><button class="btn primary" data-a="i-finish" data-id="'+i.id+'">Terminer et enregistrer les garanties</button></div>';
+  if(i.status==='termine')zone='<div class="note good"><p><b>Terminé '+esc(dayName(i.doneAt))+'.</b> '+wars.length+' garanties enregistrées.</p></div>';
+  return head(i.client.name,pill(IST,i.status),UI.from==='finance'&&isAdmin()?'finance':'installs','Chantier, '+esc(i.client.site.toLowerCase())+' à '+esc(i.client.commune))+zone+
+  '<div class="cols even"><div>'+
+   '<div class="card"><dl class="kv"><dt>Téléphone</dt><dd>'+esc(i.client.phone||'Non renseigné')+'</dd><dt>Technicien</dt><dd>'+esc(userName(i.techId))+'</dd><dt>Date</dt><dd>'+dlong(i.date)+'</dd><dt>Devis</dt><dd><button class="link" data-a="go" data-v="quote" data-id="'+q.id+'">'+q.num+'</button>, '+money(qt(q).ttc)+' TTC</dd>'+(q.opts.notes?'<dt>Observations</dt><dd>'+esc(q.opts.notes)+'</dd>':'')+'</dl></div>'+
+   payHTML(i)+
+   '<div class="card">'+kitSVG(q.lines,q.E,q.Ppeak)+'</div>'+
+  '</div><div>'+
+   sec(i.status==='planifie'?'Matériel à charger':'Matériel installé',mat.length)+
+   '<div class="lines">'+mat.map((l,n)=>{const p=P(l.pid);const ok=p&&p.stock>=l.qty;return '<div class="ln"><div class="lbl"><b>'+esc(l.label)+'</b>'+(i.status==='planifie'&&p?'<div class="mini"><span class="pill '+(ok?'good':'crit')+'">'+(ok?'En stock':'Manque '+num(l.qty-p.stock))+'</span></div>':'')+'</div><div class="amt">'+num(l.qty)+'</div></div>'}).join('')+'</div>'+
+   (wars.length?sec('Garanties',wars.length)+'<div class="list">'+wars.map(warRow).join('')+'</div>':'')+
+   expHTML(i)+(adm?profitHTML(i):'')+
+  '</div></div>'};
+function genSN(pre){const d=new Date();return pre+'-'+String(d.getFullYear()).slice(2)+String(d.getMonth()+1).padStart(2,'0')+'-'+String(1000+Math.floor(Math.random()*9000))}
+ACT['i-start']=d=>{const i=ins(d.id),q=quo(i.quoteId),lack=q.lines.filter(l=>l.pid&&P(l.pid)&&P(l.pid).stock<l.qty);
+  if(lack.length)return openModal({title:'Stock insuffisant',body:'<p>Le chantier ne peut pas démarrer. Il manque :</p>'+lack.map(l=>'<p><b>'+esc(P(l.pid).name)+'</b> : '+num(l.qty)+' nécessaires, '+num(P(l.pid).stock)+' en stock.</p>').join('')+'<p>Enregistrez une entrée de stock, puis relancez le démarrage.</p>'});
+  const now=Date.now();
+  q.lines.forEach(l=>{const p=l.pid&&P(l.pid);if(p){p.stock-=l.qty;DB.moves.unshift({at:now,pid:p.id,qty:-l.qty,reason:'Chantier '+i.client.name,by:UI.user})}});
+  i.status='encours';i.startedAt=now;logEvent('a démarré le chantier '+i.client.name+', matériel sorti du stock','chantier');save();render();toast('Chantier démarré, stock mis à jour')};
+ACT['i-plan']=d=>{const i=ins(d.id);openModal({title:'Replanifier le chantier',okLabel:'Enregistrer',
+  body:'<div class="grid2">'+fld('Date d’installation','<input id="m-date" type="date" value="'+iso(i.date)+'">')+fld('Technicien','<select id="m-tech">'+opt(techs().map(t=>[t.id,t.name]),i.techId)+'</select>')+'</div>',
+  ok(){const dv=$('#m-date').value;if(!dv)return mErr('Choisissez une date.');i.date=new Date(dv+'T09:00:00').getTime();i.techId=$('#m-tech').value;
+   logEvent('a replanifié le chantier '+i.client.name+' '+dayName(i.date)+' avec '+userName(i.techId),'chantier');save();render()}})};
+ACT['i-finish']=d=>{const i=ins(d.id),q=quo(i.quoteId),units=[];
+  q.lines.forEach(l=>{const p=l.pid&&P(l.pid);if(!p||!p.warranty)return;
+    if(p.cat==='panneau')units.push({pid:p.id,label:l.qty+' × '+p.name,sn:genSN('LOT')});
+    else for(let n=0;n<l.qty;n++)units.push({pid:p.id,label:p.name,sn:genSN(p.cat==='onduleur'?'OND':p.cat==='batterie'?'BAT':'COF')})});
+  openModal({title:'Terminer le chantier',okLabel:'Valider les garanties',
+   body:'<p>Numéros de série proposés pour la démonstration. Sur le terrain, le technicien saisit ceux des étiquettes.</p>'+units.map((u,n)=>fld(esc(u.label)+', garantie '+P(u.pid).warranty+' mois','<input id="m-sn-'+n+'" type="text" value="'+u.sn+'" autocomplete="off">')).join(''),
+   ok(){const sns=units.map((u,n)=>$('#m-sn-'+n).value.trim());if(sns.some(s=>!s))return mErr('Chaque équipement doit avoir son numéro de série.');
+    const now=Date.now();units.forEach((u,n)=>DB.warranties.unshift({id:nid('w'),installId:i.id,client:i.client.name,phone:i.client.phone,pid:u.pid,label:u.label,sn:sns[n],start:now,months:P(u.pid).warranty}));
+    i.status='termine';i.doneAt=now;logEvent('a terminé le chantier '+i.client.name+' : '+units.length+' garanties enregistrées','chantier');save();render();toast('Chantier terminé, garanties créées')}})};
+
+/* ================= Stock ================= */
+VIEWS.stock=()=>{const cats=[['panneau','Panneaux'],['onduleur','Onduleurs'],['batterie','Batteries'],['accessoire','Accessoires']];
+  const low=DB.products.filter(p=>stockState(p)[1]!=='good');
+  const row=p=>{const s=stockState(p),r=reserved(p.id);return '<div class="row sv-'+s[1]+'" style="flex-wrap:wrap"><span class="row-main"><b>'+esc(p.name)+'</b><span class="sub">Vente '+money2(p.price)+', achat '+money2(p.cost||0)+(p.warranty?', garantie '+p.warranty+' mois':'')+'</span><span class="sub">Seuil d’alerte '+num(p.min)+(r?', '+num(r)+' réservé'+(r>1?'s':''):'')+'</span></span><span class="row-end"><span class="amt">'+num(p.stock)+'</span><span class="pill '+s[1]+'">'+s[0]+'</span></span><span class="btns" style="flex-basis:100%;padding-left:4px"><button class="btn sm" data-a="st-in" data-id="'+p.id+'">Entrée de stock</button><button class="btn sm quiet" data-a="st-edit" data-id="'+p.id+'">Prix, coût et seuil</button></span></div>'};
+  return head('Stock')+
+   (low.length?'<div class="note warn"><p><b>'+low.length+' référence'+(low.length>1?'s':'')+' à réapprovisionner.</b> Le stock réservé pour les chantiers planifiés est déjà déduit du disponible.</p></div>':'<div class="note good"><p>Toutes les références sont au-dessus de leur seuil.</p></div>')+
+   cats.map(([c,l])=>sec(l)+'<div class="list">'+DB.products.filter(p=>p.cat===c).map(row).join('')+'</div>').join('')+
+   sec('Derniers mouvements')+'<div class="list">'+DB.moves.slice(0,12).map(m=>{const p=P(m.pid);return '<div class="row"><span class="row-main"><b>'+esc(p?p.name:m.pid)+'</b><span class="sub">'+esc(m.reason)+', '+esc(userName(m.by))+', '+rel(m.at)+'</span></span><span class="row-end"><span class="amt" style="color:var(--'+(m.qty>0?'good':'ink')+')">'+(m.qty>0?'+':'−')+num(Math.abs(m.qty))+'</span></span></div>'}).join('')+'</div>'};
+ACT['st-in']=d=>{const p=P(d.id);openModal({title:'Entrée de stock',okLabel:'Enregistrer',
+  body:'<p>'+esc(p.name)+' : '+num(p.stock)+' en stock.</p><div class="grid2">'+fld('Quantité reçue','<input id="m-qty" type="number" min="1" step="1" inputmode="numeric">')+fld('Motif','<select id="m-reason">'+opt(['Réception fournisseur','Retour de chantier','Correction d’inventaire'])+'</select>')+'</div>',
+  ok(){const n=parseInt($('#m-qty').value,10);if(!(n>0))return mErr('Indiquez une quantité supérieure à zéro.');
+   p.stock+=n;DB.moves.unshift({at:Date.now(),pid:p.id,qty:n,reason:$('#m-reason').value,by:UI.user});logEvent('a enregistré une entrée de stock : '+num(n)+' × '+p.name,'stock');save();render();toast('Stock mis à jour')}})};
+ACT['st-edit']=d=>{const p=P(d.id);openModal({title:'Prix, coût et seuil',okLabel:'Enregistrer',
+  body:'<p>'+esc(p.name)+'</p><div class="grid2">'+fld('Prix de vente, en dollars','<input id="m-price" type="number" min="0" step="0.1" value="'+p.price+'" inputmode="decimal">')+fld('Coût d’achat, en dollars','<input id="m-cost" type="number" min="0" step="0.1" value="'+(p.cost||0)+'" inputmode="decimal">')+'</div>'+fld('Seuil d’alerte','<input id="m-min" type="number" min="0" step="1" value="'+p.min+'" inputmode="numeric">')+'<p class="sub">Le prix et le coût s’appliquent aux prochains devis.</p>',
+  ok(){const pr=parseFloat($('#m-price').value),co=parseFloat($('#m-cost').value),mn=parseInt($('#m-min').value,10);if(!(pr>=0)||!(co>=0)||!(mn>=0))return mErr('Indiquez un prix, un coût et un seuil valides.');
+   p.price=pr;p.cost=co;p.min=mn;logEvent('a modifié le prix ou le seuil de '+p.name,'stock');save();render();toast('Référence mise à jour')}})};
+
+/* ================= Garanties et SAV ================= */
+function warState(w){const end=addMonths(w.start,w.months),now=Date.now();return now>end?['Expirée','mute']:end-now<90*D?['Expire bientôt','warn']:['Sous garantie','good']}
+function warRow(w){const s=warState(w);return '<div class="row" style="flex-wrap:wrap"><span class="row-main"><b>'+esc(w.label)+'</b><span class="sub">'+esc(w.client)+', n° '+esc(w.sn)+'</span><span class="sub">Du '+dlong(w.start)+' au '+dlong(addMonths(w.start,w.months))+'</span></span><span class="row-end"><span class="pill '+s[1]+'">'+s[0]+'</span><button class="btn sm" data-a="tk-new" data-w="'+w.id+'">Ouvrir un ticket</button></span></div>'}
+function tikRow(t){return '<button class="row sv-'+TST[t.status][1]+'" data-a="go" data-v="ticket" data-id="'+t.id+'"><span class="row-main"><b>'+esc(t.subject)+'</b><span class="sub">'+t.num+', '+esc(t.client)+'</span><span class="sub">'+(t.techId?esc(userName(t.techId)):'Non affecté')+', '+rel(t.createdAt)+'</span></span><span class="row-end">'+pill(TST,t.status)+(t.priority==='haute'&&t.status!=='resolu'?'<span class="pill crit">Urgent</span>':'')+'</span></button>'}
+function warList(){const f=UI.find.trim().toLowerCase();const l=DB.warranties.filter(w=>!f||(w.client+' '+w.sn+' '+w.label).toLowerCase().includes(f));return l.map(warRow).join('')||empty('Aucune garantie ne correspond.')}
+VIEWS.sav=()=>{const adm=isAdmin(),tab=UI.tab.sav||'tickets';
+  const top=head(adm?'Garanties et SAV':'SAV','<button class="btn primary" data-a="tk-new">'+icon('plus')+'Nouveau ticket</button>')+chips('sav',[['tickets','Tickets'],['garanties','Garanties']],tab);
+  if(tab==='garanties')return top+fld('Rechercher un client ou un numéro de série','<input id="war-find" type="search" value="'+esc(UI.find)+'" data-i="find" placeholder="Exemple : OND-2610" autocomplete="off">')+'<div class="list" id="war-list">'+warList()+'</div>';
+  const f=UI.tab.tk||'actifs',all=DB.tickets.filter(t=>adm||t.techId===UI.user);
+  const list=all.filter(t=>f==='tous'||(f==='actifs'?t.status!=='resolu':t.status==='resolu')).sort((a,b)=>b.createdAt-a.createdAt);
+  return top+chips('tk',[['actifs','Actifs'],['resolus','Résolus'],['tous','Tous']],f,k=>k==='tous'?all.length:all.filter(t=>k==='actifs'?t.status!=='resolu':t.status==='resolu').length)+
+   '<div class="list">'+(list.map(tikRow).join('')||empty(adm?'Aucun ticket ici.':'Aucun ticket ne vous est affecté.'))+'</div>'};
+INP.find=el=>{UI.find=el.value;const l=$('#war-list');if(l)l.innerHTML=warList()};
+VIEWS.ticket=()=>{const t=tik(UI.arg);if(!t)return head('Ticket','','sav')+empty('Ticket introuvable.');
+  const adm=isAdmin(),w=t.warrantyId&&DB.warranties.find(x=>x.id===t.warrantyId),ws=w&&warState(w),act=[];
+  if(t.status!=='resolu'){
+    if(adm)act.push('<button class="btn '+(t.techId?'':'primary')+'" data-a="tk-assign" data-id="'+t.id+'">'+(t.techId?'Réaffecter':'Affecter un technicien')+'</button>');
+    if(!adm&&t.status==='ouvert')act.push('<button class="btn primary" data-a="tk-take" data-id="'+t.id+'">Prendre en charge</button>');
+    act.push('<button class="btn" data-a="tk-note" data-id="'+t.id+'">Ajouter une note</button>');
+    if(t.techId)act.push('<button class="btn brand" data-a="tk-solve" data-id="'+t.id+'">Résoudre</button>')}
+  return head(t.subject,pill(TST,t.status),'sav',t.num+', '+esc(t.client))+
+  '<div class="card stack"><p style="margin:0">'+esc(t.desc)+'</p><dl class="kv"><dt>Téléphone</dt><dd>'+esc(t.phone||'Non renseigné')+'</dd><dt>Origine</dt><dd>'+esc(t.source)+', '+esc(when(t.createdAt))+'</dd><dt>Priorité</dt><dd>'+(t.priority==='haute'?'Urgente':'Normale')+'</dd><dt>Technicien</dt><dd>'+(t.techId?esc(userName(t.techId)):'Non affecté')+'</dd><dt>Garantie</dt><dd>'+(w?esc(w.label)+', n° '+esc(w.sn)+' <span class="pill '+ws[1]+'">'+ws[0]+'</span>':'Aucun équipement rattaché, à vérifier avec le client')+'</dd></dl></div>'+
+  (act.length?'<div class="btns">'+act.join('')+'</div>':'')+
+  sec('Suivi',t.notes.length)+'<div class="card"><ol class="journal">'+(t.notes.slice().reverse().map(n=>'<li><time>'+rel(n.at)+'</time><span><b>'+esc(userName(n.by))+'</b> '+esc(n.text)+'</span></li>').join('')||'<li><time></time><span class="sub">Aucune intervention notée pour l’instant.</span></li>')+'</ol></div>'};
+ACT['tk-new']=d=>{const w=d.w&&DB.warranties.find(x=>x.id===d.w);
+  openModal({title:'Nouveau ticket SAV',okLabel:'Ouvrir le ticket',
+   body:(w?'<p>Équipement : '+esc(w.label)+', n° '+esc(w.sn)+'</p>':'')+'<div class="grid2">'+fld('Client','<input id="m-client" type="text" value="'+esc(w?w.client:'')+'" autocomplete="off">')+fld('Téléphone','<input id="m-phone" type="tel" value="'+esc(w?w.phone:'')+'">')+'</div>'+fld('Problème signalé','<input id="m-subject" type="text" autocomplete="off" placeholder="Exemple : l’onduleur ne démarre plus">')+fld('Détails','<textarea id="m-desc"></textarea>')+fld('Priorité','<select id="m-prio">'+opt([['normale','Normale'],['haute','Urgente']],'normale')+'</select>'),
+   ok(){const client=$('#m-client').value.trim(),subject=$('#m-subject').value.trim();if(!client)return mErr('Indiquez le client.');if(!subject)return mErr('Décrivez le problème en une ligne.');
+    const adm=isAdmin(),t={id:nid('k'),num:tnum(++DB.seq.t),client,phone:$('#m-phone').value.trim(),subject,desc:$('#m-desc').value.trim()||subject,priority:$('#m-prio').value,status:adm?'ouvert':'encours',techId:adm?null:UI.user,warrantyId:w?w.id:null,installId:w?w.installId:null,source:adm?'Appel':'Terrain',createdAt:Date.now(),resolvedAt:null,notes:[]};
+    DB.tickets.push(t);logEvent('a ouvert le ticket '+t.num+' pour '+client,'sav');save();go('ticket',t.id);toast('Ticket '+t.num+' ouvert')}})};
+ACT['tk-assign']=d=>{const t=tik(d.id);openModal({title:'Affecter le ticket',okLabel:'Affecter',body:'<p>'+t.num+', '+esc(t.client)+'</p>'+fld('Technicien','<select id="m-tech">'+opt(techs().map(u=>[u.id,u.name]),t.techId)+'</select>'),
+  ok(){t.techId=$('#m-tech').value;t.notes.push({at:Date.now(),by:UI.user,text:'Ticket affecté à '+userName(t.techId)+'.'});logEvent('a affecté le ticket '+t.num+' à '+userName(t.techId),'sav');save();render();toast('Ticket affecté')}})};
+ACT['tk-take']=d=>{const t=tik(d.id);t.status='encours';t.notes.push({at:Date.now(),by:UI.user,text:'Pris en charge.'});logEvent('a pris en charge le ticket '+t.num,'sav');save();render();toast('Ticket pris en charge')};
+ACT['tk-note']=d=>{const t=tik(d.id);openModal({title:'Ajouter une note',okLabel:'Enregistrer',body:fld('Note d’intervention','<textarea id="m-note"></textarea>'),
+  ok(){const x=$('#m-note').value.trim();if(!x)return mErr('Écrivez la note avant d’enregistrer.');t.notes.push({at:Date.now(),by:UI.user,text:x});if(t.status==='ouvert'&&t.techId===UI.user)t.status='encours';logEvent('a noté une intervention sur le ticket '+t.num,'sav');save();render()}})};
+ACT['tk-solve']=d=>{const t=tik(d.id);openModal({title:'Résoudre le ticket',okLabel:'Ticket résolu',body:fld('Solution apportée','<textarea id="m-note" placeholder="Ce qui a été fait, pièces remplacées…"></textarea>'),
+  ok(){const x=$('#m-note').value.trim();if(!x)return mErr('Décrivez la solution apportée.');t.notes.push({at:Date.now(),by:UI.user,text:x});t.status='resolu';t.resolvedAt=Date.now();logEvent('a résolu le ticket '+t.num,'sav');save();render();toast('Ticket résolu')}})};
+
+/* ================= Assistant WhatsApp (simulation) ================= */
+const MENU='Répondez par un chiffre :\n1. Prix des kits solaires\n2. Demander une visite technique\n3. Garantie ou panne\n4. Adresse et horaires\n5. Parler à un conseiller';
+function welcome(){return DB.settings.welcome.replace('{entreprise}',DB.settings.company)}
+function resetChat(){UI.chat={msgs:[{from:'bot',text:welcome()+'\n\n'+MENU}],step:'menu',data:{},typing:false,phone:'+243 810 000 777'}}
+function botSay(text,extra){UI.chat.msgs.push(Object.assign({from:'bot',text},extra||{}))}
+function botPrices(){const S=DB.settings,mk=a=>a.map(x=>{const p=PRESETS.find(y=>y.k===x[0]);return {w:p.w,qty:x[1],h:p.h,motor:p.motor}});
+  const kit=a=>money(Math.ceil(totals(sizeKit(mk(a),{autonomy:0.5,roof:'tole',dist:20},S,DB.products).lines,S.tva).ttc/50)*50);
+  return 'Nos kits complets, installation comprise :\n• Essentiel (éclairage, télévision, frigo) : à partir de '+kit([['led',8],['tv',1],['dec',1],['frigo',1],['vent',2]])+'\n• Confort (avec congélateur et climatiseur) : à partir de '+kit([['led',10],['tv',2],['frigo',1],['congel',1],['vent',3],['clim1',1]])+'\n• Grand site (villa, commerce) : à partir de '+kit([['led',16],['tv',2],['frigo',2],['congel',2],['clim15',2],['pompe',1]])+'\n\nLe prix exact dépend de vos appareils. Tapez 2 pour demander la visite d’un technicien.'}
+function botReply(t){const c=UI.chat,S=DB.settings,x=t.toLowerCase();
+  if(c.step==='v-name'){c.data.name=t;botSay('Merci '+t+'. Dans quelle commune se trouve le site ?');c.step='v-commune';return}
+  if(c.step==='v-commune'){c.data.commune=COMMUNES.find(k=>x.includes(k.toLowerCase()))||t;botSay('C’est pour une maison, un commerce ou un bureau ?');c.step='v-site';return}
+  if(c.step==='v-site'){c.data.site=/comm|bouti|magas|resto|pharma|salon/.test(x)?'Commerce':/bur|cabinet|offic/.test(x)?'Bureau':/[ée]col|[ée]glis/.test(x)?'École ou église':'Maison';botSay('Quels appareils souhaitez-vous alimenter ? Par exemple : frigo, télévision, climatiseur.');c.step='v-need';return}
+  if(c.step==='v-need'){const d=c.data,p={id:nid('p'),name:d.name,phone:c.phone,commune:d.commune,site:d.site,source:'WhatsApp',need:t,status:'nouveau',techId:null,visitAt:null,createdAt:Date.now(),notes:''};
+    DB.prospects.push(p);logEvent('a créé le prospect '+p.name+' ('+p.commune+')','prospect','bot');save();
+    botSay('C’est noté, '+d.name+'. Votre demande de visite est enregistrée. Un technicien vous rappelle pour fixer le rendez-vous.');
+    c.msgs.push({from:'sys',text:'Prospect créé dans l’outil',v:'prospect',id:p.id});c.step='done';c.data={};return}
+  if(c.step==='s-desc'){c.data.desc=t;botSay('Désolé pour ce désagrément. À quel nom l’installation est-elle enregistrée ?');c.step='s-name';return}
+  if(c.step==='s-name'){const d=c.data,k={id:nid('k'),num:tnum(++DB.seq.t),client:t,phone:c.phone,subject:d.desc.length>60?d.desc.slice(0,57)+'…':d.desc,desc:d.desc,priority:'normale',status:'ouvert',techId:null,warrantyId:null,installId:null,source:'WhatsApp',createdAt:Date.now(),resolvedAt:null,notes:[]};
+    DB.tickets.push(k);logEvent('a ouvert le ticket '+k.num+' pour '+k.client,'sav','bot');save();
+    botSay('Merci. Le ticket '+k.num+' est ouvert. Notre service technique vous rappelle.');
+    c.msgs.push({from:'sys',text:'Ticket '+k.num+' créé dans l’outil',v:'ticket',id:k.id});c.step='done';c.data={};return}
+  if(/^1\b|prix|combien|co[uû]t|tarif/.test(x))botSay(botPrices());
+  else if(/^2\b|visite|devis|technicien|install/.test(x)){botSay('Avec plaisir. Quel est votre nom ?');c.step='v-name';return}
+  else if(/^3\b|panne|garantie|marche pas|marche plus|probl|erreur|d[ée]faut/.test(x)){botSay('Décrivez le problème en quelques mots.');c.step='s-desc';return}
+  else if(/^4\b|adresse|situ[ée]|horaire|ouvert|o[uù] (est|sont|vous)/.test(x))botSay('Vous nous trouvez ici : '+S.address+'.\nNous sommes ouverts '+S.hours+'.');
+  else if(/^5\b|conseiller|humain|agent|appel/.test(x)){botSay('Un conseiller reprend cette conversation pendant les heures d’ouverture.');logEvent('a transmis une conversation à un conseiller','bot','bot');save()}
+  else if(/bonjour|bonsoir|salut|mbote|menu|hello|merci/.test(x))botSay(welcome()+'\n\n'+MENU);
+  else botSay('Je n’ai pas bien compris votre message.\n\n'+MENU);
+  c.step='menu'}
+function chatQuick(){const s=UI.chat.step,q=s==='v-commune'?['Gombe','Ngaliema','Limete','Lemba']:s==='v-site'?['Maison','Commerce','Bureau']:s==='v-need'?['Frigo, télévision et éclairage','Climatiseur, congélateur et ordinateurs']:s==='s-desc'?['L’onduleur ne démarre plus','La batterie se vide trop vite']:s==='v-name'||s==='s-name'?[]:['Prix des kits','Demander une visite','Garantie ou panne','Adresse et horaires','Parler à un conseiller'];
+  return q.map(t=>'<button class="chip" data-a="chat-q" data-t="'+esc(t)+'">'+esc(t)+'</button>').join('')}
+function chatLog(){const c=UI.chat;return c.msgs.map(m=>m.from==='sys'?'<div class="msg sys"><span>'+esc(m.text)+'</span><button class="link" data-a="go" data-v="'+m.v+'" data-id="'+m.id+'">Ouvrir</button></div>':'<div class="msg '+m.from+'">'+esc(m.text)+'</div>').join('')+(c.typing?'<div class="msg bot typing">L’assistant écrit…</div>':'')}
+function chatPaint(){const l=$('#chat-log'),q=$('#chat-quick');if(!l)return;l.innerHTML=chatLog();l.scrollTop=l.scrollHeight;if(q)q.innerHTML=UI.chat.typing?'':chatQuick();renderNav()}
+function chatSend(t){t=String(t||'').trim();const c=UI.chat;if(!t||c.typing)return;c.msgs.push({from:'user',text:t});c.typing=true;chatPaint();
+  setTimeout(()=>{c.typing=false;botReply(t);chatPaint()},650)}
+ACT['chat-q']=d=>chatSend(d.t);
+ACT['chat-reset']=()=>{resetChat();render()};
+SUB.chat=()=>{const i=$('#chat-input');chatSend(i.value);i.value='';i.focus()};
+VIEWS.bot=()=>{if(!UI.chat)resetChat();const S=DB.settings,c=UI.chat;
+  const np=DB.prospects.filter(p=>p.source==='WhatsApp').length,nt=DB.tickets.filter(t=>t.source==='WhatsApp').length;
+  return head('Assistant WhatsApp')+
+  '<p class="lead">L’assistant répond aux clients à toute heure, puis crée le prospect ou le ticket dans l’outil. Ci-dessous, une simulation : écrivez comme le ferait un client. En production, il se branche sur le numéro WhatsApp Business de l’entreprise.</p>'+
+  '<div class="cols"><div><section class="card chat" aria-label="Conversation simulée"><div class="chat-head"><span class="row-main"><b>Client simulé</b><span class="sub">'+c.phone+'</span></span><button class="btn sm" data-a="chat-reset">Nouvelle conversation</button></div>'+
+   '<div class="chat-log" id="chat-log" aria-live="polite">'+chatLog()+'</div><div class="chat-quick" id="chat-quick">'+chatQuick()+'</div>'+
+   '<form class="chat-in" data-f="chat"><label class="sr" for="chat-input">Message du client</label><input id="chat-input" type="text" placeholder="Écrire comme un client…" autocomplete="off"><button class="btn brand" type="submit">Envoyer</button></form></section></div>'+
+  '<div>'+sec('Ce que l’assistant a créé')+
+   '<div class="kpis" style="grid-template-columns:1fr 1fr"><button class="kpi" data-a="go" data-v="prospects"><span>Prospects</span><b>'+np+'</b><small>venus de WhatsApp</small></button><button class="kpi" data-a="go" data-v="sav"><span>Tickets SAV</span><b>'+nt+'</b><small>ouverts par message</small></button></div>'+
+   sec('Réponses automatiques')+
+   '<div class="card stack">'+fld('Message d’accueil','<textarea id="set-welcome" data-c="set" data-k="welcome">'+esc(S.welcome)+'</textarea>','Le mot {entreprise} est remplacé par le nom de l’entreprise.')+
+   fld('Adresse communiquée','<input id="set-address" type="text" value="'+esc(S.address)+'" data-c="set" data-k="address">')+
+   fld('Horaires communiqués','<input id="set-hours" type="text" value="'+esc(S.hours)+'" data-c="set" data-k="hours">')+
+   '<p class="sub" style="margin:0">Les prix annoncés sont calculés à partir du stock et des règles de dimensionnement.</p></div>'+
+  '</div></div>'};
+
+/* ================= Paramètres ================= */
+const NUMSET={psh:[1,8],pr:[0.4,1],dod:[0.3,1],invEff:[0.7,1],simult:[0.3,1],margin:[1,2],laborPct:[0,50],tva:[0,30],validity:[1,90],deposit:[0,100]};
+CHG.set=el=>{const k=el.dataset.k,S=DB.settings;
+  if(NUMSET[k]){const v=parseFloat(String(el.value).replace(',','.')),r=NUMSET[k];if(isNaN(v)||v<r[0]||v>r[1]){el.value=S[k];return toast('Valeur attendue entre '+num(r[0],2)+' et '+num(r[1],2))}S[k]=v}
+  else{const v=el.value.trim();if(!v){el.value=S[k];return}S[k]=v}
+  save();$('#co-name').textContent=S.company;if(UI.chat&&UI.chat.msgs.length===1)resetChat();toast('Réglage enregistré')};
+VIEWS.settings=()=>{const S=DB.settings,n=(k,l,step,hint)=>fld(l,'<input id="set-'+k+'" type="number" step="'+step+'" min="'+NUMSET[k][0]+'" max="'+NUMSET[k][1]+'" value="'+S[k]+'" data-c="set" data-k="'+k+'" inputmode="decimal">',hint);
+  return head('Paramètres')+
+  '<div class="cols even"><div>'+sec('Entreprise')+
+   '<div class="card stack">'+fld('Nom affiché sur les devis','<input id="set-company" type="text" value="'+esc(S.company)+'" data-c="set" data-k="company" autocomplete="off">','Il apparaît dans l’en-tête, les messages WhatsApp et les réponses de l’assistant.')+
+   '<div class="grid2">'+n('tva','TVA, en %','0.5')+n('validity','Validité des devis, en jours','1')+n('laborPct','Installation, en % du matériel','1','Minimum facturé : 100 $.')+n('deposit','Acompte demandé, en %','5','Attendu avant le chantier.')+'</div></div>'+
+   sec('Techniciens',techs().length)+
+   '<div class="list">'+techs().map(u=>'<div class="row"><span class="row-main"><b>'+esc(u.name)+'</b><span class="sub">'+DB.quotes.filter(q=>q.techId===u.id).length+' devis, '+DB.installs.filter(i=>i.techId===u.id).length+' chantiers</span></span></div>').join('')+'</div>'+
+   '<div class="btns"><button class="btn" data-a="tech-add">'+icon('plus')+'Ajouter un technicien</button></div>'+
+  '</div><div>'+sec('Règles de dimensionnement')+
+   '<div class="card stack"><div class="grid2">'+n('psh','Ensoleillement, en heures par jour','0.1','Heures de plein soleil retenues.')+n('pr','Rendement de l’installation','0.01','Pertes de câbles, chaleur et poussière.')+
+   n('dod','Décharge utile des batteries','0.05','Part de la capacité réellement utilisée.')+n('invEff','Rendement de l’onduleur','0.01')+
+   n('simult','Coefficient de simultanéité','0.05','Part des appareils allumés en même temps.')+n('margin','Marge de l’onduleur','0.05','1,25 correspond à 25 % de marge.')+'</div></div>'+
+   sec('Démonstration')+
+   '<div class="card stack"><p style="margin:0">Les clients, devis, chantiers et prix affichés sont fictifs. Les changements restent sur cet appareil.</p><div class="btns"><button class="btn" data-a="reset">Remettre la démo à zéro</button></div></div>'+
+  '</div></div>'};
+ACT['tech-add']=()=>openModal({title:'Ajouter un technicien',okLabel:'Ajouter',body:fld('Nom du technicien','<input id="m-name" type="text" autocomplete="off">'),
+  ok(){const name=$('#m-name').value.trim();if(!name)return mErr('Indiquez le nom du technicien.');DB.users.push({id:nid('t'),name,role:'tech'});logEvent('a ajouté le technicien '+name,'prospect');save();render();toast('Technicien ajouté')}});
+ACT.reset=()=>openModal({title:'Remettre la démo à zéro ?',okLabel:'Tout réinitialiser',danger:1,body:'<p>Les données de départ sont rechargées. Ce que vous avez saisi pendant la démonstration est effacé.</p>',
+  ok(){try{localStorage.removeItem(KEY)}catch(e){}DB=seed();UI.user='adm';UI.wiz=null;UI.chat=null;UI.tab={};UI.find='';save();go('dash');toast('Démo réinitialisée')}});
+
+/* ================= Événements et démarrage ================= */
+document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!el||el.disabled)return;const f=ACT[el.dataset.a];if(f)f(el.dataset,el,e)});
+document.addEventListener('input',e=>{const el=e.target.closest('[data-i]');if(el&&INP[el.dataset.i])INP[el.dataset.i](el)});
+document.addEventListener('change',e=>{const el=e.target.closest('[data-c]');if(el&&CHG[el.dataset.c])CHG[el.dataset.c](el)});
+document.addEventListener('submit',e=>{e.preventDefault();const f=e.target.dataset.f;if(f&&SUB[f])SUB[f](e.target)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(MODAL)closeModal();else if(UI.more){UI.more=false;renderNav()}}});
+render(false);
+</script>
+</body>
+</html>
